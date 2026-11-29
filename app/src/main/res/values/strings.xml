@@ -468,6 +468,9 @@
 
     <string name="settings_webdav_title">WebDAV Sync (Open / FOSS)</string>
     <string name="settings_webdav_desc">Sync full library backups (.zip) to Nextcloud, ownCloud, or any standard WebDAV server.</string>
+    <string name="settings_section_expand">Expand</string>
+    <string name="settings_section_collapse">Collapse</string>
+    <string name="settings_reading_group">Reading &amp; Dictionaries</string>
     <string name="settings_webdav_url_label">WebDAV URL</string>
     <string name="settings_webdav_url_hint">https://cloud.example.com/remote.php/dav/files/user/Jotdown</string>
     <string name="settings_webdav_filename_label">Remote Backup Filename</string>

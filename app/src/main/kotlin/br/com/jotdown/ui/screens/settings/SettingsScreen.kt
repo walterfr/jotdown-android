@@ -2,6 +2,9 @@ package br.com.jotdown.ui.screens.settings
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -12,6 +15,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -80,7 +87,8 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            if (!isPro) {
+            // FOSS não tem Play Billing nem Drive: isPro é sempre false, nenhum dos ramos aparece.
+            if (viewModel.isBillingSupported && !isPro) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -99,7 +107,7 @@ fun SettingsScreen(
                         }
                     }
                 }
-            } else {
+            } else if (isPro) {
             Text("Google Drive", style = MaterialTheme.typography.titleLarge)
 
             if (signedInEmail == null) {
@@ -262,117 +270,125 @@ fun SettingsScreen(
             } // isPro
 
             // ── Open FOSS WebDAV Sync (available in both foss and full) ────────
+            if (viewModel.isBillingSupported) HorizontalDivider()
             WebDavSyncSection(viewModel = viewModel)
 
             HorizontalDivider()
 
-            Text(stringResource(R.string.settings_drawing), style = MaterialTheme.typography.titleLarge)
             val drawWithFinger by viewModel.drawWithFinger.collectAsState()
             val doubleTapToDeselect by viewModel.doubleTapToDeselect.collectAsState()
             val twoFingerScroll by viewModel.twoFingerScroll.collectAsState()
             val twoThreeFingerUndo by viewModel.twoThreeFingerUndo.collectAsState()
             val holdToShape by viewModel.holdToShape.collectAsState()
             val stylusButtonAction by viewModel.stylusButtonAction.collectAsState()
-            DrawingToggleRow(
-                titleRes = R.string.settings_draw_with_finger,
-                descRes = R.string.settings_draw_with_finger_desc,
-                checked = drawWithFinger,
-                onCheckedChange = { viewModel.setDrawWithFinger(it) }
-            )
-            DrawingToggleRow(
-                titleRes = R.string.settings_double_tap_to_deselect,
-                descRes = R.string.settings_double_tap_to_deselect_desc,
-                checked = doubleTapToDeselect,
-                enabled = drawWithFinger,
-                onCheckedChange = { viewModel.setDoubleTapToDeselect(it) }
-            )
-            DrawingToggleRow(
-                titleRes = R.string.settings_two_finger_scroll,
-                descRes = R.string.settings_two_finger_scroll_desc,
-                checked = twoFingerScroll,
-                enabled = drawWithFinger,
-                onCheckedChange = { viewModel.setTwoFingerScroll(it) }
-            )
-            DrawingToggleRow(
-                titleRes = R.string.settings_two_three_finger_undo,
-                descRes = R.string.settings_two_three_finger_undo_desc,
-                checked = twoThreeFingerUndo,
-                onCheckedChange = { viewModel.setTwoThreeFingerUndo(it) }
-            )
-            DrawingToggleRow(
-                titleRes = R.string.settings_hold_to_shape,
-                descRes = R.string.settings_hold_to_shape_desc,
-                checked = holdToShape,
-                onCheckedChange = { viewModel.setHoldToShape(it) }
-            )
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            CollapsibleSection(
+                icon = Icons.Default.Draw,
+                title = stringResource(R.string.settings_drawing)
             ) {
-                Text(stringResource(R.string.settings_stylus_button_action), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    stringResource(R.string.settings_stylus_button_action_desc),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.outline
+                DrawingToggleRow(
+                    titleRes = R.string.settings_draw_with_finger,
+                    descRes = R.string.settings_draw_with_finger_desc,
+                    checked = drawWithFinger,
+                    onCheckedChange = { viewModel.setDrawWithFinger(it) }
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                DrawingToggleRow(
+                    titleRes = R.string.settings_double_tap_to_deselect,
+                    descRes = R.string.settings_double_tap_to_deselect_desc,
+                    checked = doubleTapToDeselect,
+                    enabled = drawWithFinger,
+                    onCheckedChange = { viewModel.setDoubleTapToDeselect(it) }
+                )
+                DrawingToggleRow(
+                    titleRes = R.string.settings_two_finger_scroll,
+                    descRes = R.string.settings_two_finger_scroll_desc,
+                    checked = twoFingerScroll,
+                    enabled = drawWithFinger,
+                    onCheckedChange = { viewModel.setTwoFingerScroll(it) }
+                )
+                DrawingToggleRow(
+                    titleRes = R.string.settings_two_three_finger_undo,
+                    descRes = R.string.settings_two_three_finger_undo_desc,
+                    checked = twoThreeFingerUndo,
+                    onCheckedChange = { viewModel.setTwoThreeFingerUndo(it) }
+                )
+                DrawingToggleRow(
+                    titleRes = R.string.settings_hold_to_shape,
+                    descRes = R.string.settings_hold_to_shape_desc,
+                    checked = holdToShape,
+                    onCheckedChange = { viewModel.setHoldToShape(it) }
+                )
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf(
-                        "ERASER" to R.string.settings_stylus_action_eraser,
-                        "UNDO" to R.string.settings_stylus_action_undo,
-                        "NONE" to R.string.settings_stylus_action_none
-                    ).forEach { (value, labelRes) ->
-                        FilterChip(
-                            selected = stylusButtonAction == value,
-                            onClick = { viewModel.setStylusButtonAction(value) },
-                            label = { Text(stringResource(labelRes)) }
-                        )
+                    Text(stringResource(R.string.settings_stylus_button_action), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(R.string.settings_stylus_button_action_desc),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.outline
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            "ERASER" to R.string.settings_stylus_action_eraser,
+                            "UNDO" to R.string.settings_stylus_action_undo,
+                            "NONE" to R.string.settings_stylus_action_none
+                        ).forEach { (value, labelRes) ->
+                            FilterChip(
+                                selected = stylusButtonAction == value,
+                                onClick = { viewModel.setStylusButtonAction(value) },
+                                label = { Text(stringResource(labelRes)) }
+                            )
+                        }
                     }
                 }
             }
             HorizontalDivider()
 
-            if (viewModel.isBillingSupported) {
-                Text(stringResource(R.string.settings_reader_tabs), style = MaterialTheme.typography.titleLarge)
-                val tabsInFullscreen by viewModel.tabsInFullscreen.collectAsState()
-                DrawingToggleRow(
-                    titleRes = R.string.settings_tabs_in_fullscreen,
-                    descRes = R.string.settings_tabs_in_fullscreen_desc,
-                    checked = tabsInFullscreen,
-                    onCheckedChange = { viewModel.setTabsInFullscreen(it) }
+            CollapsibleSection(
+                icon = Icons.Default.AutoStories,
+                title = stringResource(R.string.settings_reading_group)
+            ) {
+                if (viewModel.isBillingSupported) {
+                    Text(stringResource(R.string.settings_reader_tabs), style = MaterialTheme.typography.titleSmall)
+                    val tabsInFullscreen by viewModel.tabsInFullscreen.collectAsState()
+                    DrawingToggleRow(
+                        titleRes = R.string.settings_tabs_in_fullscreen,
+                        descRes = R.string.settings_tabs_in_fullscreen_desc,
+                        checked = tabsInFullscreen,
+                        onCheckedChange = { viewModel.setTabsInFullscreen(it) }
+                    )
+                    HorizontalDivider()
+                }
+
+                Text(stringResource(R.string.settings_dictionaries), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.settings_dictionaries_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+                val isPtDownloaded by viewModel.isPtDictDownloaded.collectAsState()
+                val isEnDownloaded by viewModel.isEnDictDownloaded.collectAsState()
+                val dictProgress by viewModel.dictDownloadProgress.collectAsState()
+
+                DictionaryItemRow(
+                    langName = stringResource(R.string.lang_portuguese),
+                    langCode = "pt",
+                    isDownloaded = isPtDownloaded,
+                    progress = dictProgress["pt"],
+                    onDownload = { viewModel.downloadDictionary("pt") },
+                    onDelete = { viewModel.deleteDictionary("pt") }
                 )
-                HorizontalDivider()
+
+                DictionaryItemRow(
+                    langName = stringResource(R.string.lang_english),
+                    langCode = "en",
+                    isDownloaded = isEnDownloaded,
+                    progress = dictProgress["en"],
+                    onDownload = { viewModel.downloadDictionary("en") },
+                    onDelete = { viewModel.deleteDictionary("en") }
+                )
             }
-
-            Text(stringResource(R.string.settings_dictionaries), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.settings_dictionaries_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
-            
-            Spacer(Modifier.height(8.dp))
-            val isPtDownloaded by viewModel.isPtDictDownloaded.collectAsState()
-            val isEnDownloaded by viewModel.isEnDictDownloaded.collectAsState()
-            val dictProgress by viewModel.dictDownloadProgress.collectAsState()
-
-            DictionaryItemRow(
-                langName = stringResource(R.string.lang_portuguese),
-                langCode = "pt",
-                isDownloaded = isPtDownloaded,
-                progress = dictProgress["pt"],
-                onDownload = { viewModel.downloadDictionary("pt") },
-                onDelete = { viewModel.deleteDictionary("pt") }
-            )
-            
-            DictionaryItemRow(
-                langName = stringResource(R.string.lang_english),
-                langCode = "en",
-                isDownloaded = isEnDownloaded,
-                progress = dictProgress["en"],
-                onDownload = { viewModel.downloadDictionary("en") },
-                onDelete = { viewModel.deleteDictionary("en") }
-            )
         }
     }
 
@@ -467,124 +483,10 @@ private fun WebDavSyncSection(viewModel: SettingsViewModel) {
     var showPassword by remember { mutableStateOf(false) }
     var showRestoreConfirm by remember { mutableStateOf(false) }
 
-    HorizontalDivider()
-
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(Icons.Default.CloudSync, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(stringResource(R.string.settings_webdav_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-            Text(
-                stringResource(R.string.settings_webdav_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            OutlinedTextField(
-                value = webdavUrl,
-                onValueChange = { viewModel.updateWebdavConfig(url = it) },
-                label = { Text(stringResource(R.string.settings_webdav_url_label)) },
-                placeholder = { Text(stringResource(R.string.settings_webdav_url_hint)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = webdavFilename,
-                onValueChange = { viewModel.updateWebdavConfig(filename = it) },
-                label = { Text(stringResource(R.string.settings_webdav_filename_label)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = webdavUsername,
-                onValueChange = { viewModel.updateWebdavConfig(username = it) },
-                label = { Text(stringResource(R.string.settings_webdav_user_label)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = webdavPassword,
-                onValueChange = { viewModel.updateWebdavConfig(password = it) },
-                label = { Text(stringResource(R.string.settings_webdav_pass_label)) },
-                singleLine = true,
-                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                trailingIcon = {
-                    IconButton(onClick = { showPassword = !showPassword }) {
-                        Icon(
-                            imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = stringResource(
-                                if (showPassword) R.string.settings_webdav_hide_pass else R.string.settings_webdav_show_pass
-                            )
-                        )
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            if (WebDavSyncUtil.isPlainHttp(webdavUrl)) {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    shape = MaterialTheme.shapes.small
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_webdav_http_warning),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer
-                        )
-                    }
-                }
-            }
-
-            val canRunWebdav = !webdavBusy && webdavUrl.isNotBlank() && !WebDavSyncUtil.isPlainHttp(webdavUrl)
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { viewModel.testWebdavConnection() },
-                    enabled = canRunWebdav
-                ) {
-                    Text(stringResource(R.string.settings_webdav_test))
-                }
-                Button(
-                    onClick = { viewModel.uploadWebdavBackup() },
-                    enabled = canRunWebdav
-                ) {
-                    Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.settings_webdav_upload))
-                }
-                Button(
-                    onClick = { showRestoreConfirm = true },
-                    enabled = canRunWebdav,
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-                ) {
-                    Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.settings_webdav_restore))
-                }
-            }
-
+    CollapsibleSection(
+        icon = Icons.Default.CloudSync,
+        title = stringResource(R.string.settings_webdav_title),
+        footer = {
             if (webdavBusy) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
@@ -594,6 +496,108 @@ private fun WebDavSyncSection(viewModel: SettingsViewModel) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary
                 )
+            }
+        }
+    ) {
+        Text(
+            stringResource(R.string.settings_webdav_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        OutlinedTextField(
+            value = webdavUrl,
+            onValueChange = { viewModel.updateWebdavConfig(url = it) },
+            label = { Text(stringResource(R.string.settings_webdav_url_label)) },
+            placeholder = { Text(stringResource(R.string.settings_webdav_url_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = webdavFilename,
+            onValueChange = { viewModel.updateWebdavConfig(filename = it) },
+            label = { Text(stringResource(R.string.settings_webdav_filename_label)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = webdavUsername,
+            onValueChange = { viewModel.updateWebdavConfig(username = it) },
+            label = { Text(stringResource(R.string.settings_webdav_user_label)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = webdavPassword,
+            onValueChange = { viewModel.updateWebdavConfig(password = it) },
+            label = { Text(stringResource(R.string.settings_webdav_pass_label)) },
+            singleLine = true,
+            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                IconButton(onClick = { showPassword = !showPassword }) {
+                    Icon(
+                        imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        contentDescription = stringResource(
+                            if (showPassword) R.string.settings_webdav_hide_pass else R.string.settings_webdav_show_pass
+                        )
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        if (WebDavSyncUtil.isPlainHttp(webdavUrl)) {
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = MaterialTheme.shapes.small
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_webdav_http_warning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onErrorContainer
+                    )
+                }
+            }
+        }
+
+        val canRunWebdav = !webdavBusy && webdavUrl.isNotBlank() && !WebDavSyncUtil.isPlainHttp(webdavUrl)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = { viewModel.testWebdavConnection() },
+                enabled = canRunWebdav
+            ) {
+                Text(stringResource(R.string.settings_webdav_test))
+            }
+            Button(
+                onClick = { viewModel.uploadWebdavBackup() },
+                enabled = canRunWebdav
+            ) {
+                Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.settings_webdav_upload))
+            }
+            Button(
+                onClick = { showRestoreConfirm = true },
+                enabled = canRunWebdav,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+            ) {
+                Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.settings_webdav_restore))
             }
         }
     }
@@ -623,5 +627,52 @@ private fun WebDavSyncSection(viewModel: SettingsViewModel) {
                 }
             }
         )
+    }
+}
+
+/** Card com cabeçalho clicável que mostra/esconde [content]. [footer] fica sempre visível. */
+@Composable
+private fun CollapsibleSection(
+    icon: ImageVector,
+    title: String,
+    footer: @Composable ColumnScope.() -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val arrowRotation by animateFloatAsState(if (expanded) 180f else 0f, label = "sectionArrow")
+    val toggleLabel = stringResource(if (expanded) R.string.settings_section_collapse else R.string.settings_section_expand)
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = toggleLabel, role = Role.Button) { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.rotate(arrowRotation)
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+            }
+            footer()
+        }
     }
 }
