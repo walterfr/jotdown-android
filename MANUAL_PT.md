@@ -1,4 +1,4 @@
-# Jotdown v3.3.0 — Manual de Utilização
+# Jotdown v3.3.1 — Manual de Utilização
 
 ## Visão Geral
 
@@ -157,7 +157,7 @@ Quando um trecho destacado cita outra obra, você pode registrar esse vínculo.
 
 ## 8. Desenho com Caneta
 
-Em **Configurações → Desenho**:
+Em **Configurações → Desenho** (toque no título para expandir):
 - **Desenhar com o dedo**: permite usar o dedo e canetas passivas na caneta, marca-texto e borracha. Desligado, só a caneta stylus ativa desenha e o dedo rola a página
 - **Toque duplo para voltar a rolar**: toque duas vezes com o dedo para desligar a caneta
 - **Rolar com dois dedos**: com a caneta ativa, um dedo desenha e dois dedos rolam
@@ -169,7 +169,7 @@ No leitor, cada ferramenta aceita **cor personalizada** e **espessura do traço*
 ## 9. Abas de Leitura (Pro, versão da Play Store)
 
 - Com o **Pro**, vários documentos ficam abertos em abas no topo do leitor
-- **Configurações → Abas de Leitura → Manter abas em tela cheia**: deixa a barra de abas visível também em tela cheia
+- **Configurações → Leitura e Dicionários → Manter abas em tela cheia**: deixa a barra de abas visível também em tela cheia
 - A versão do F-Droid (FOSS) não tem compras nem abas
 
 ---
@@ -178,7 +178,7 @@ No leitor, cada ferramenta aceita **cor personalizada** e **espessura do traço*
 
 - **Seleção de texto em PDF**: selecione e aparecerá opção de destacar ou criar anotação
 - **Offline por padrão**: leitura, anotações e organização funcionam sem internet. A rede só é usada, sob demanda, para buscar metadados por DOI (CrossRef) ou ISBN (Open Library) e para baixar dicionários
-- **Dicionários offline**: em **Configurações → Gerenciar Dicionários Offline**, baixe ou remova os dicionários de Português e Inglês
+- **Dicionários offline**: em **Configurações → Leitura e Dicionários**, baixe ou remova os dicionários de Português e Inglês
 - **Backup local**: no menu da biblioteca, **Exportar Backup** gera um `.zip` com toda a biblioteca; **Importar Backup** restaura (substitui a biblioteca atual)
 - **Backup no Google Drive** (Pro, versão da Play Store): **Configurações → Backup Automático**, depois de conectar a conta Google. Não existe na versão do F-Droid
 - **Idioma**: o app fica em Português ou Inglês conforme o idioma do sistema
@@ -198,5 +198,5 @@ No leitor, cada ferramenta aceita **cor personalizada** e **espessura do traço*
 ---
 
 ## Versão
-**Jotdown v3.3.0** — Build 46  
+**Jotdown v3.3.1** — Build 47  
 Última atualização: Novembro 2026

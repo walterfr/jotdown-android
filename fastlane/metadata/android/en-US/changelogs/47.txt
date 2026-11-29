@@ -1,0 +1,3 @@
+v3.3.1:
+• Settings: WebDAV, Drawing and Reading & Dictionaries are now collapsible sections — tap a title to expand
+• F-Droid build no longer shows the Pro unlock card, which only works in the Play Store version
