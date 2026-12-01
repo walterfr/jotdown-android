@@ -479,6 +479,7 @@ private fun WebDavSyncSection(viewModel: SettingsViewModel) {
     val webdavPassword by viewModel.webdavPassword.collectAsState()
     val webdavBusy by viewModel.webdavBusy.collectAsState()
     val webdavStatus by viewModel.webdavStatus.collectAsState()
+    val webdavAutoBackup by viewModel.webdavAutoBackup.collectAsState()
 
     var showPassword by remember { mutableStateOf(false) }
     var showRestoreConfirm by remember { mutableStateOf(false) }
@@ -600,6 +601,14 @@ private fun WebDavSyncSection(viewModel: SettingsViewModel) {
                 Text(stringResource(R.string.settings_webdav_restore))
             }
         }
+
+        DrawingToggleRow(
+            titleRes = R.string.webdav_auto_backup,
+            descRes = R.string.webdav_auto_backup_desc,
+            checked = webdavAutoBackup,
+            onCheckedChange = { viewModel.setWebdavAutoBackup(it) },
+            enabled = webdavUrl.isNotBlank() && !WebDavSyncUtil.isPlainHttp(webdavUrl)
+        )
     }
 
     if (showRestoreConfirm) {

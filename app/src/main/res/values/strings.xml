@@ -498,4 +498,6 @@
     <string name="about_buy_me_a_coffee">Buy Me a Coffee</string>
     <string name="about_copy_pix">Copy Pix key</string>
     <string name="about_pix_copied">Pix key copied!</string>
+    <string name="webdav_auto_backup">Automatic backup</string>
+    <string name="webdav_auto_backup_desc">Upload a backup to this server periodically and after changes.</string>
 </resources>

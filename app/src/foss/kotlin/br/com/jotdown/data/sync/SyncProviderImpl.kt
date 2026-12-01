@@ -9,6 +9,8 @@ class SyncProviderImpl : SyncProvider {
 
     override suspend fun backupNow(context: Context): Result<Unit> = Result.failure(notSupported)
     override suspend fun restoreNow(context: Context): Result<Unit> = Result.failure(notSupported)
+    override suspend fun uploadBackupFile(context: Context, file: File): Result<Unit> = Result.failure(notSupported)
+    override suspend fun downloadBackupFile(context: Context, dest: File): Result<Unit> = Result.failure(notSupported)
     override fun getSignInIntent(context: Context): Intent? = null
     override suspend fun handleSignInResult(context: Context, intent: Intent?): Result<Unit> = Result.failure(notSupported)
     override fun getSignedInAccountEmail(context: Context): String? = null

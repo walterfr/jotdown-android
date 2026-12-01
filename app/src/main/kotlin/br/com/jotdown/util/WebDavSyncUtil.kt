@@ -145,11 +145,30 @@ object WebDavSyncUtil {
         username: String,
         password: String
     ): Result<Unit> = withContext(Dispatchers.IO) {
-        val targetUrl = normalizeRemoteUrl(serverUrl, remoteFileName)
-            ?: return@withContext Result.failure(IllegalArgumentException("Invalid WebDAV URL or filename"))
+        if (normalizeRemoteUrl(serverUrl, remoteFileName) == null) {
+            return@withContext Result.failure(IllegalArgumentException("Invalid WebDAV URL or filename"))
+        }
 
         val backupFile = BackupUtil.createZipBackupFile(context)
             ?: return@withContext Result.failure(IOException("Failed to build local backup archive"))
+
+        try {
+            uploadFile(serverUrl, remoteFileName, username, password, backupFile)
+        } finally {
+            runCatching { backupFile.delete() }
+        }
+    }
+
+    /** PUTs an already-built backup [file], creating the parent collection if needed. */
+    suspend fun uploadFile(
+        serverUrl: String,
+        remoteFileName: String,
+        username: String,
+        password: String,
+        file: File
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val targetUrl = normalizeRemoteUrl(serverUrl, remoteFileName)
+            ?: return@withContext Result.failure(IllegalArgumentException("Invalid WebDAV URL or filename"))
 
         try {
             parentCollectionUrl(targetUrl)?.let { collectionUrl ->
@@ -165,7 +184,7 @@ object WebDavSyncUtil {
 
             val putReq = Request.Builder()
                 .url(targetUrl)
-                .put(RequestBody.create(MediaType.parse("application/zip"), backupFile))
+                .put(RequestBody.create(MediaType.parse("application/zip"), file))
                 .applyAuth(username, password)
                 .build()
 
@@ -178,8 +197,6 @@ object WebDavSyncUtil {
             }
         } catch (e: Exception) {
             Result.failure(e)
-        } finally {
-            runCatching { backupFile.delete() }
         }
     }
 

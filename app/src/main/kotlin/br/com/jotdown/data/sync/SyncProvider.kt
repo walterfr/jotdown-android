@@ -8,6 +8,11 @@ interface SyncProvider {
     suspend fun backupNow(context: Context): Result<Unit>
     suspend fun restoreNow(context: Context): Result<Unit>
 
+    /** Uploads a zip built by BackupUtil to Drive's appDataFolder, replacing the previous one. */
+    suspend fun uploadBackupFile(context: Context, file: File): Result<Unit>
+    /** Downloads the appDataFolder backup to [dest] without restoring it. */
+    suspend fun downloadBackupFile(context: Context, dest: File): Result<Unit>
+
     fun getSignInIntent(context: Context): Intent?
     suspend fun handleSignInResult(context: Context, intent: Intent?): Result<Unit>
     fun getSignedInAccountEmail(context: Context): String?

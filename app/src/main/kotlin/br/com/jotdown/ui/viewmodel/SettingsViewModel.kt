@@ -7,7 +7,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import br.com.jotdown.JotdownApplication
 import br.com.jotdown.R
+import br.com.jotdown.data.sync.CloudBackends
 import br.com.jotdown.data.sync.CloudFileInfo
+import br.com.jotdown.data.sync.WebDavBackend
+import br.com.jotdown.data.sync.WebDavConfig
+import br.com.jotdown.data.sync.WebDavConfigStore
+import br.com.jotdown.util.BackupRestoreException
 import br.com.jotdown.util.BackupUtil
 import br.com.jotdown.util.WebDavSyncUtil
 import kotlinx.coroutines.delay
@@ -206,6 +211,8 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
     }
 
     fun schedulePeriodicBackup(hours: Long) {
+        // Persisted so enabling another backend's auto-backup reuses the same interval.
+        CloudBackends.setBackupIntervalHours(application, hours)
         application.syncManager.schedulePeriodicBackup(hours)
     }
 
@@ -334,21 +341,35 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
 
     // ── Open FOSS WebDAV Sync ─────────────────────────────────────────────────
 
-    private val webdavPrefs = application.getSharedPreferences("jotdown_webdav", Context.MODE_PRIVATE)
+    // Password lives in the Keystore-backed SecureStore; WebDavConfigStore handles it.
+    private val initialWebdavConfig = WebDavConfigStore.load(application)
 
-    private val _webdavUrl = MutableStateFlow(webdavPrefs.getString("url", "") ?: "")
+    private val _webdavUrl = MutableStateFlow(initialWebdavConfig.url)
     val webdavUrl: StateFlow<String> = _webdavUrl.asStateFlow()
 
-    private val _webdavFilename = MutableStateFlow(
-        webdavPrefs.getString("filename", "jotdown_backup.zip") ?: "jotdown_backup.zip"
-    )
+    private val _webdavFilename = MutableStateFlow(initialWebdavConfig.filename)
     val webdavFilename: StateFlow<String> = _webdavFilename.asStateFlow()
 
-    private val _webdavUsername = MutableStateFlow(webdavPrefs.getString("username", "") ?: "")
+    private val _webdavUsername = MutableStateFlow(initialWebdavConfig.username)
     val webdavUsername: StateFlow<String> = _webdavUsername.asStateFlow()
 
-    private val _webdavPassword = MutableStateFlow(webdavPrefs.getString("password", "") ?: "")
+    private val _webdavPassword = MutableStateFlow(initialWebdavConfig.password)
     val webdavPassword: StateFlow<String> = _webdavPassword.asStateFlow()
+
+    private val _webdavAutoBackup = MutableStateFlow(
+        CloudBackends.isAutoBackupEnabled(application, WebDavBackend.ID)
+    )
+    val webdavAutoBackup: StateFlow<Boolean> = _webdavAutoBackup.asStateFlow()
+
+    fun setWebdavAutoBackup(enabled: Boolean) {
+        CloudBackends.setAutoBackupEnabled(application, WebDavBackend.ID, enabled)
+        _webdavAutoBackup.value = enabled
+        // The periodic worker is shared by all backends; disabling WebDAV leaves it
+        // running for the others (it does nothing when no backend is enabled).
+        if (enabled) {
+            application.syncManager.schedulePeriodicBackup(CloudBackends.backupIntervalHours(application))
+        }
+    }
 
     private val _webdavBusy = MutableStateFlow(false)
     val webdavBusy: StateFlow<Boolean> = _webdavBusy.asStateFlow()
@@ -366,12 +387,10 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
         _webdavFilename.value = filename
         _webdavUsername.value = username
         _webdavPassword.value = password
-        webdavPrefs.edit()
-            .putString("url", url)
-            .putString("filename", filename)
-            .putString("username", username)
-            .putString("password", password)
-            .apply()
+        WebDavConfigStore.save(
+            application,
+            WebDavConfig(url = url, filename = filename, username = username, password = password)
+        )
     }
 
     fun testWebdavConnection() = viewModelScope.launch {
@@ -425,13 +444,13 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
         }
 
         val restored = try {
-            BackupUtil.restoreFromZipFile(application, file)
+            BackupUtil.restoreFromZipFileChecked(application, file)
         } finally {
             runCatching { file.delete() }
         }
 
         _webdavBusy.value = false
-        if (restored) {
+        if (restored.isSuccess) {
             _webdavStatus.value = application.getString(R.string.msg_restore_done)
             delay(1500)
             val intent = application.packageManager.getLaunchIntentForPackage(application.packageName)
@@ -441,10 +460,11 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
             }
             Runtime.getRuntime().exit(0)
         } else {
-            _webdavStatus.value = application.getString(
-                R.string.msg_restore_error,
-                application.getString(R.string.msg_webdav_invalid_archive)
-            )
+            val error = restored.exceptionOrNull()
+            val reason = (error as? BackupRestoreException)?.message
+                ?: error?.message
+                ?: application.getString(R.string.msg_webdav_invalid_archive)
+            _webdavStatus.value = application.getString(R.string.msg_restore_error, reason)
         }
     }
 }
