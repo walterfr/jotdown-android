@@ -500,4 +500,6 @@
     <string name="about_pix_copied">Chave Pix copiada!</string>
     <string name="webdav_auto_backup">Backup automático</string>
     <string name="webdav_auto_backup_desc">Envia um backup para este servidor periodicamente e após alterações.</string>
+    <string name="backup_error_newer_schema">Este backup foi feito por uma versão mais nova do Jotdown. Atualize o app antes de restaurá-lo.</string>
+    <string name="backup_error_invalid_archive">O arquivo não é um backup válido do Jotdown.</string>
 </resources>
