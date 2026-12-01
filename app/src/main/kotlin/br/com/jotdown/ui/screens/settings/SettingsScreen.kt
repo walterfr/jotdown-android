@@ -269,6 +269,9 @@ fun SettingsScreen(
             }
             } // isPro
 
+            // OneDrive: só no flavor full, para Pro e com client ID configurado; se não, não desenha nada.
+            OneDriveSettingsSection()
+
             // ── Open FOSS WebDAV Sync (available in both foss and full) ────────
             if (viewModel.isBillingSupported) HorizontalDivider()
             WebDavSyncSection(viewModel = viewModel)

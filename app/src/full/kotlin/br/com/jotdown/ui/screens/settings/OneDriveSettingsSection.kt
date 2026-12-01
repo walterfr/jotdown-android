@@ -47,7 +47,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.work.WorkManager
 import br.com.jotdown.JotdownApplication
 import br.com.jotdown.R
 import br.com.jotdown.data.sync.CloudBackends
@@ -200,23 +199,11 @@ class OneDriveSettingsViewModel(application: Application) : AndroidViewModel(app
 
     private fun errorMessage(format: Int, e: Throwable): String =
         if (e is OneDriveNotFoundException) app.getString(R.string.onedrive_status_no_backup)
-        else app.getString(format, e.message ?: "")
+        else app.getString(format, BackupUtil.restoreErrorDetail(app, e))
 
-    /** Keeps the frequency the user already picked for Drive; schedules the 1 h default otherwise. */
-    private suspend fun ensurePeriodicBackupScheduled() {
-        val alreadyScheduled = withContext(Dispatchers.IO) {
-            runCatching {
-                WorkManager.getInstance(app).getWorkInfosForUniqueWork(PERIODIC_BACKUP_WORK).get()
-                    .any { !it.state.isFinished }
-            }.getOrDefault(false)
-        }
-        if (!alreadyScheduled) app.syncManager.schedulePeriodicBackup(DEFAULT_BACKUP_HOURS)
-    }
-
-    private companion object {
-        // Unique work name used by SyncManager.schedulePeriodicBackup().
-        const val PERIODIC_BACKUP_WORK = "PeriodicBackup"
-        const val DEFAULT_BACKUP_HOURS = 1L
+    // O worker periódico é compartilhado por todos os destinos; usa a frequência salva.
+    private fun ensurePeriodicBackupScheduled() {
+        app.syncManager.schedulePeriodicBackup(CloudBackends.backupIntervalHours(app))
     }
 }
 
