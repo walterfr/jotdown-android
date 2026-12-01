@@ -12,7 +12,6 @@ import br.com.jotdown.data.sync.CloudFileInfo
 import br.com.jotdown.data.sync.WebDavBackend
 import br.com.jotdown.data.sync.WebDavConfig
 import br.com.jotdown.data.sync.WebDavConfigStore
-import br.com.jotdown.util.BackupRestoreException
 import br.com.jotdown.util.BackupUtil
 import br.com.jotdown.util.WebDavSyncUtil
 import kotlinx.coroutines.delay
@@ -205,7 +204,8 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
                 }
                 Runtime.getRuntime().exit(0)
             } else {
-                _syncMessage.value = application.getString(R.string.msg_restore_error, result.exceptionOrNull()?.message ?: "")
+                val detail = result.exceptionOrNull()?.let { BackupUtil.restoreErrorDetail(application, it) } ?: ""
+                _syncMessage.value = application.getString(R.string.msg_restore_error, detail)
             }
         }
     }
@@ -461,8 +461,7 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
             Runtime.getRuntime().exit(0)
         } else {
             val error = restored.exceptionOrNull()
-            val reason = (error as? BackupRestoreException)?.message
-                ?: error?.message
+            val reason = error?.let { BackupUtil.restoreErrorDetail(application, it) }
                 ?: application.getString(R.string.msg_webdav_invalid_archive)
             _webdavStatus.value = application.getString(R.string.msg_restore_error, reason)
         }
