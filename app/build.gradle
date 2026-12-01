@@ -32,6 +32,14 @@ android {
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
+
+        // OneDrive (sabor full): client ID publico do Microsoft Entra, via propriedade
+        // Gradle ou variavel de ambiente. Vazio = OneDrive oculto no app.
+        def oneDriveClientId = (project.findProperty('ONEDRIVE_CLIENT_ID') ?: System.getenv('ONEDRIVE_CLIENT_ID') ?: '').toString()
+        buildConfigField 'String', 'ONEDRIVE_CLIENT_ID', "\"${oneDriveClientId}\""
+
+        // Esquema do redirect OAuth usado pelo RedirectUriReceiverActivity do AppAuth.
+        manifestPlaceholders += [appAuthRedirectScheme: 'br.com.jotdown']
     }
 
     // Assinatura de release via variaveis de ambiente (usado pelo CI).
@@ -92,7 +100,7 @@ android {
 
     buildFeatures {
         compose true
-        buildConfig false   // NÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â£o usamos BuildConfig no cÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â³digo
+        buildConfig true    // ONEDRIVE_CLIENT_ID
     }
 
     composeOptions {
@@ -144,6 +152,9 @@ dependencies {
         exclude group: 'org.apache.httpcomponents'
     }
 
+    // OneDrive — OAuth 2.0 + PKCE via AppAuth (Apache-2.0). Full flavor only.
+    fullImplementation 'net.openid:appauth:0.11.1'
+
     // Play Billing — one-time Pro unlock. Proprietary, full flavor only.
     fullImplementation 'com.android.billingclient:billing:9.1.0'
 
@@ -167,4 +178,5 @@ dependencies {
 
     // Unit tests
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'com.squareup.okhttp3:mockwebserver:3.14.9'
 }

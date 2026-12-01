@@ -502,4 +502,33 @@
     <string name="webdav_auto_backup_desc">Upload a backup to this server periodically and after changes.</string>
     <string name="backup_error_newer_schema">This backup was made by a newer version of Jotdown. Update the app before restoring it.</string>
     <string name="backup_error_invalid_archive">The file is not a valid Jotdown backup.</string>
+
+    <!-- OneDrive -->
+    <string name="onedrive_desc">Back up your library to the Apps/Jotdown folder in your OneDrive.</string>
+    <string name="onedrive_connect">Connect OneDrive</string>
+    <string name="onedrive_connected">Connected</string>
+    <string name="onedrive_connected_as">Connected as %1$s</string>
+    <string name="onedrive_disconnect">Disconnect</string>
+    <string name="onedrive_auto_backup">Automatic backup</string>
+    <string name="onedrive_auto_backup_desc">Sends a backup to OneDrive periodically when connected to the internet.</string>
+    <string name="onedrive_backup_now">Back up now</string>
+    <string name="onedrive_restore">Restore</string>
+    <string name="onedrive_restore_version">Restore previous version</string>
+    <string name="onedrive_restore_confirm_title">Restore from OneDrive?</string>
+    <string name="onedrive_restore_confirm_msg">Your current library will be replaced by the latest OneDrive backup. The app will restart.</string>
+    <string name="onedrive_restore_version_confirm_msg">Your current library will be replaced by the backup from %1$s. The app will restart.</string>
+    <string name="onedrive_cancel">Cancel</string>
+    <string name="onedrive_versions_title">Previous versions</string>
+    <string name="onedrive_versions_empty">No previous versions found.</string>
+    <string name="onedrive_status_login_error">Could not connect to OneDrive: %1$s</string>
+    <string name="onedrive_status_backup_running">Sending backup to OneDrive…</string>
+    <string name="onedrive_status_backup_done">Backup saved to OneDrive.</string>
+    <string name="onedrive_status_backup_error">OneDrive backup failed: %1$s</string>
+    <string name="onedrive_status_zip_error">could not create the local backup file</string>
+    <string name="onedrive_status_versions_loading">Loading versions…</string>
+    <string name="onedrive_status_versions_error">Could not load versions: %1$s</string>
+    <string name="onedrive_status_downloading">Downloading backup from OneDrive…</string>
+    <string name="onedrive_status_restore_done">Restore complete. The app will restart shortly…</string>
+    <string name="onedrive_status_restore_error">OneDrive restore failed: %1$s</string>
+    <string name="onedrive_status_no_backup">No backup found on OneDrive.</string>
 </resources>

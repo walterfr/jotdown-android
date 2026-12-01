@@ -36,3 +36,6 @@
 -keep class sun.misc.Unsafe { *; }
 -dontwarn com.google.gson.**
 -dontwarn retrofit2.**
+
+# OneDrive (sabor full) — DTOs da Microsoft Graph lidos pelo Gson
+-keep class br.com.jotdown.data.sync.onedrive.*Dto { *; }
