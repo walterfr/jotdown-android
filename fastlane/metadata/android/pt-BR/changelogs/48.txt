@@ -1,0 +1,3 @@
+v3.3.2:
+• Traços, marca-texto e post-its ficam no lugar em paisagem e em tela dividida — não se deslocam mais ao girar o tablet
+• A exportação para PDF mantém a tinta no lugar certo quando feita em paisagem

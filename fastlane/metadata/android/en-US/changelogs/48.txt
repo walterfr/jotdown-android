@@ -1,0 +1,3 @@
+v3.3.2:
+• Ink, highlighter strokes and sticky notes stay in place in landscape and split screen — they no longer shift when the tablet is rotated
+• PDF export keeps ink in the right place when exported in landscape

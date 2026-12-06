@@ -1,8 +1,8 @@
 # Jotdown — Release Instructions
 
 ## Version Info
-- **Current version:** 3.3.1
-- **Build Code:** 47
+- **Current version:** 3.3.2
+- **Build Code:** 48
 - **Last release:** November 2026 (GitHub Releases, Play Console `production`, F-Droid)
 - **AAB Path:** `app/build/outputs/bundle/fullRelease/app-full-release.aab`
 - **APKs Path:** `app/build/outputs/apk/{full,foss}/release/app-*.apk`
@@ -33,7 +33,7 @@ Building via CI guarantees deterministic/reproducible builds matching F-Droid's 
 
 **By tag (Publishes GitHub Release with APKs and uploads AAB directly to Play Console `production`):**
 ```bash
-git tag v3.3.1 && git push --tags
+git tag v3.3.2 && git push --tags
 ```
 
 **By workflow dispatch (without creating tag, or for internal/beta testing or promotion):**
