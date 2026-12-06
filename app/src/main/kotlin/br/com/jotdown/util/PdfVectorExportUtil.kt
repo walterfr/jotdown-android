@@ -147,7 +147,7 @@ object PdfVectorExportUtil {
 
         val paddingSpec = PagePaddingSpec.fromMode(pagePaddingMode)
         val padRgb = PagePaddingSpec.parseHexRgb(pagePaddingColor)
-        val screenWidth = context.resources.displayMetrics.widthPixels.toFloat().coerceAtLeast(1f)
+        val screenWidth = DrawingSpace.portraitWidthPx(context)
         val drawingsByPage = drawings.associateBy { it.page }
         val annotationsByPage = annotations.groupBy { it.page }.mapValues { (_, list) -> list.sortedBy { it.id } }
         val highlightsByPage = highlights.groupBy { it.page }.mapValues { (_, list) -> list.sortedBy { it.id } }

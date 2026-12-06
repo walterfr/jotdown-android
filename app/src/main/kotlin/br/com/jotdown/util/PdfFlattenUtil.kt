@@ -59,7 +59,7 @@ object PdfFlattenUtil {
             pfd = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY)
             renderer = PdfRenderer(pfd)
             val pageCount = renderer.pageCount
-            val screenWidth = context.resources.displayMetrics.widthPixels.toFloat().coerceAtLeast(1f)
+            val screenWidth = DrawingSpace.portraitWidthPx(context)
             val annotationsByPage = annotations
                 .groupBy { it.page }
                 .mapValues { (_, list) -> list.sortedBy { it.id } }

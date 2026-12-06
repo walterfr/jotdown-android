@@ -76,6 +76,7 @@ import br.com.jotdown.util.AbntUtil
 import br.com.jotdown.util.AudioNoteManager
 import br.com.jotdown.util.AudioSyncUtil
 import br.com.jotdown.util.BiometricLockUtil
+import br.com.jotdown.util.DrawingSpace
 import br.com.jotdown.util.ExportUtil
 import br.com.jotdown.util.GeomPoint
 import br.com.jotdown.util.GeomRect
@@ -2319,6 +2320,14 @@ fun PdfPage(
         val paddingSpec = remember(pagePaddingMode) { PagePaddingSpec.fromMode(pagePaddingMode) }
         val visualScale = paddingSpec.visualScale
         val pdfBmpW = (widthPx * visualScale).roundToInt().coerceAtLeast(1)
+        // Ink/post-its are stored in portrait page pixels (display short side minus the
+        // viewer's 16dp side padding). Scale them to the current width, so landscape,
+        // split screen and multi-window keep them anchored (issue #14).
+        val context = LocalContext.current
+        val portraitPageWidthPx = remember(context, density) {
+            (DrawingSpace.portraitWidthPx(context) - with(density) { 32.dp.toPx() }).coerceAtLeast(1f)
+        }
+        val drawScale = visualScale * widthPx / portraitPageWidthPx
         var basePageHeightPx by remember(pageNumber, pdfBmpW, pdfReloadVersion) {
             mutableIntStateOf((pdfBmpW * 1.414f).roundToInt().coerceAtLeast(1))
         }
@@ -2535,15 +2544,15 @@ fun PdfPage(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .size(pdfWidthDp, pdfHeightDp)
-                            .pointerInput(activeTool, pdfBmpW, pdfHeightPx, visualScale) {
+                            .pointerInput(activeTool, pdfBmpW, pdfHeightPx, drawScale) {
                                 detectTapGestures(
                                     onDoubleTap = {
                                         onWordSelected("example")
                                     },
                                     onTap = { tapOffset ->
                                         if (activeTool == Tool.NONE) {
-                                            val logicalX = tapOffset.x / visualScale
-                                            val logicalY = tapOffset.y / visualScale
+                                            val logicalX = tapOffset.x / drawScale
+                                            val logicalY = tapOffset.y / drawScale
                                             val currentStrokes = parsedDrawingsRef
                                             val tapeHitIdx = currentStrokes.indices.reversed().firstOrNull { idx ->
                                                 val stroke = currentStrokes[idx]
@@ -2661,7 +2670,7 @@ fun PdfPage(
                         pageDrawingsJson = pageDrawingsJson,
                         undoTrigger = undoTrigger, redoTrigger = redoTrigger,
                         isUndoRedoTarget = isUndoRedoTarget,
-                        visualScale = visualScale,
+                        visualScale = drawScale,
                         eraserMode = eraserMode,
                         stylusButtonAction = stylusButtonAction,
                         holdToShape = holdToShape,
