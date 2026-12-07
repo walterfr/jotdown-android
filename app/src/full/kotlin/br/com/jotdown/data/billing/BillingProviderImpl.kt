@@ -2,6 +2,7 @@ package br.com.jotdown.data.billing
 
 import android.app.Activity
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.util.Log
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
@@ -24,7 +25,11 @@ class BillingProviderImpl(context: Context) : BillingProvider {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences("billing", Context.MODE_PRIVATE)
 
-    private val _isPro = MutableStateFlow(preferences.getBoolean("is_pro", false))
+    // Debug builds (br.com.jotdown.debug) can't buy from Play; unlock Pro there to test it.
+    // Release builds are never debuggable, so this is always false in production.
+    private val debugPro = appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+
+    private val _isPro = MutableStateFlow(debugPro || preferences.getBoolean("is_pro", false))
     override val isPro: StateFlow<Boolean> = _isPro
 
     private val _proPrice = MutableStateFlow<String?>(null)
@@ -92,7 +97,7 @@ class BillingProviderImpl(context: Context) : BillingProvider {
                     it.products.contains(PRO_PRODUCT_ID) &&
                         it.purchaseState == Purchase.PurchaseState.PURCHASED
                 }
-                _isPro.value = hasProPurchase
+                _isPro.value = debugPro || hasProPurchase
                 preferences.edit().putBoolean("is_pro", hasProPurchase).apply()
                 purchases.forEach { handlePurchase(it) }
             }

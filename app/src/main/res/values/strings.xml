@@ -116,6 +116,7 @@
     <!-- Settings -->
     <string name="settings_login_prompt">Sign in to sync your data.</string>
     <string name="settings_connect_google">Sign in with Google</string>
+    <string name="settings_connect_microsoft">Sign in with Microsoft</string>
     <string name="settings_connected_as">Signed in as:\n%1$s</string>
     <string name="settings_disconnect">Disconnect</string>
     <string name="settings_auto_backup">Automatic Backup</string>

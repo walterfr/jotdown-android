@@ -26,6 +26,9 @@ android {
         versionCode 48
         versionName '3.3.2'
 
+        // AppAuth (OneDrive sign-in) redirect: <applicationId>://auth, registered in Entra.
+        manifestPlaceholders = [appAuthRedirectScheme: 'br.com.jotdown']
+
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitProcessor'
 
         // Reduz tamanho: inclui apenas ABIs necessÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¡rias
@@ -60,6 +63,9 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
+            // Installs beside the Play build (different signing key, same package otherwise).
+            applicationIdSuffix '.debug'
+            manifestPlaceholders = [appAuthRedirectScheme: 'br.com.jotdown.debug']
             versionNameSuffix '-debug'
         }
     }
@@ -146,6 +152,9 @@ dependencies {
 
     // Play Billing — one-time Pro unlock. Proprietary, full flavor only.
     fullImplementation 'com.android.billingclient:billing:9.1.0'
+
+    // OneDrive sign-in (OAuth 2 + PKCE, Apache-2.0). Pro feature, full flavor only.
+    fullImplementation 'net.openid:appauth:0.11.1'
 
     // WorkManager
     implementation 'androidx.work:work-runtime-ktx:2.9.0'

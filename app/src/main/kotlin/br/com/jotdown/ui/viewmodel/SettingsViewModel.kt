@@ -170,6 +170,29 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
         _signedInEmail.value = null
     }
 
+    // ── OneDrive (Pro, full flavor) ───────────────────────────────────────────
+    private val oneDrive = application.oneDriveProvider
+
+    private val _oneDriveEmail = MutableStateFlow(oneDrive.getSignedInAccountEmail(application))
+    val oneDriveEmail: StateFlow<String?> = _oneDriveEmail.asStateFlow()
+
+    fun getOneDriveSignInIntent(): Intent? = oneDrive.getSignInIntent(application)
+
+    fun handleOneDriveSignInResult(intent: Intent?) {
+        viewModelScope.launch {
+            val result = oneDrive.handleSignInResult(application, intent)
+            _oneDriveEmail.value = oneDrive.getSignedInAccountEmail(application)
+            if (result.isFailure) {
+                _syncMessage.value = application.getString(R.string.msg_login_error, result.exceptionOrNull()?.message ?: "")
+            }
+        }
+    }
+
+    fun signOutOneDrive() {
+        oneDrive.signOut(application)
+        _oneDriveEmail.value = null
+    }
+
     fun backupNow() {
         viewModelScope.launch {
             _isSyncing.value = true

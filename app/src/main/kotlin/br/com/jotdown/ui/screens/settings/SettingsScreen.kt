@@ -63,6 +63,13 @@ fun SettingsScreen(
         viewModel.openFolderPicker()
     }
 
+    val oneDriveEmail by viewModel.oneDriveEmail.collectAsState()
+    val oneDriveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        viewModel.handleOneDriveSignInResult(result.data)
+    }
+
     LaunchedEffect(Unit) {
         viewModel.checkSignInStatus()
     }
@@ -265,6 +272,26 @@ fun SettingsScreen(
                     Icon(Icons.Default.FolderOpen, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.settings_browse_folder))
+                }
+            }
+
+            // ── OneDrive ─────────────────────────────────────────────────────
+            HorizontalDivider()
+            Text("OneDrive", style = MaterialTheme.typography.titleLarge)
+            if (oneDriveEmail == null) {
+                Button(onClick = {
+                    viewModel.getOneDriveSignInIntent()?.let { oneDriveLauncher.launch(it) }
+                }) {
+                    Text(stringResource(R.string.settings_connect_microsoft))
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.CloudDone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.settings_connected_as, oneDriveEmail ?: ""), style = MaterialTheme.typography.bodyMedium)
+                }
+                OutlinedButton(onClick = { viewModel.signOutOneDrive() }) {
+                    Text(stringResource(R.string.settings_disconnect))
                 }
             }
             } // isPro
