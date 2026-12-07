@@ -201,6 +201,12 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
     private val _drivePath = MutableStateFlow<List<CloudFileInfo>>(emptyList())
     val drivePath: StateFlow<List<CloudFileInfo>> = _drivePath.asStateFlow()
 
+    /** The cloud that owns the library folder chosen in Settings ("onedrive" or Google). */
+    private fun libraryProvider(context: Context) =
+        if (context.getSharedPreferences("jotdown_drive", Context.MODE_PRIVATE)
+                .getString("provider", null) == "onedrive"
+        ) application.oneDriveProvider else application.syncProvider
+
     fun loadDriveDocuments(context: Context) = viewModelScope.launch {
         val prefs = context.getSharedPreferences("jotdown_drive", Context.MODE_PRIVATE)
         val rootFolderId = prefs.getString("folder_id", null)
@@ -213,7 +219,7 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
         _driveLoading.value = true
         _driveError.value = null
         val result = withContext(Dispatchers.IO) {
-            application.syncProvider.listCloudDocuments(context, currentFolderId)
+            libraryProvider(context).listCloudDocuments(context, currentFolderId)
         }
         result.fold(
             onSuccess = { files ->
@@ -289,7 +295,7 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
                 val destDir = File(context.filesDir, if (ext == "pdf") "pdfs" else "docs").also { it.mkdirs() }
                 val destFile = File(destDir, "$docId.$ext")
                 
-                application.syncProvider.downloadDriveFile(
+                libraryProvider(context).downloadDriveFile(
                     context = context,
                     fileId = item.driveFileId,
                     destFile = destFile,

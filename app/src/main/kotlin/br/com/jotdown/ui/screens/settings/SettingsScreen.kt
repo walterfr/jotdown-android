@@ -64,6 +64,7 @@ fun SettingsScreen(
     }
 
     val oneDriveEmail by viewModel.oneDriveEmail.collectAsState()
+    val libraryOnOneDrive = viewModel.libraryProvider.collectAsState().value == SettingsViewModel.PROVIDER_ONEDRIVE
     val oneDriveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -221,7 +222,7 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )
-            } else if (driveFolderName != null) {
+            } else if (driveFolderName != null && !libraryOnOneDrive) {
                 // Connected state
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -311,6 +312,31 @@ fun SettingsScreen(
                 }
                 if (isSyncing) CircularProgressIndicator()
                 syncMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+
+                // Library folder (one cloud at a time: picking here replaces a Drive folder)
+                if (libraryOnOneDrive && driveFolderName != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Default.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.settings_connected_to), style = MaterialTheme.typography.bodyMedium)
+                        Text(driveFolderName ?: "", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { viewModel.openFolderPicker(oneDrive = true) }) {
+                            Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.settings_change_folder))
+                        }
+                        OutlinedButton(onClick = { viewModel.disconnectDriveFolder() }) {
+                            Text(stringResource(R.string.settings_disconnect), color = MaterialTheme.colorScheme.error)
+                        }
+                    }
+                } else {
+                    OutlinedButton(onClick = { viewModel.openFolderPicker(oneDrive = true) }) {
+                        Icon(Icons.Default.FolderOpen, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_browse_folder))
+                    }
+                }
             }
             } // isPro
 

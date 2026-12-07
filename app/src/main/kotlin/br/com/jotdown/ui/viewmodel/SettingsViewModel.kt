@@ -18,6 +18,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 class SettingsViewModel(private val application: JotdownApplication) : ViewModel() {
+    companion object {
+        const val PROVIDER_ONEDRIVE = "onedrive"
+    }
+
     private val syncProvider = application.syncProvider
     private val billingProvider = application.billingProvider
 
@@ -192,6 +196,7 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
     fun signOutOneDrive() {
         oneDrive.signOut(application)
         _oneDriveEmail.value = null
+        if (_libraryProvider.value == PROVIDER_ONEDRIVE) disconnectDriveFolder()
     }
 
     fun backupOneDrive() = backupNow(oneDrive)
@@ -243,6 +248,13 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
     private val _driveFolderName = MutableStateFlow<String?>(drivePrefs.getString("folder_name", null))
     val driveFolderName: StateFlow<String?> = _driveFolderName.asStateFlow()
 
+    /** Which cloud the library folder belongs to: [PROVIDER_ONEDRIVE] or null (Google Drive). */
+    private val _libraryProvider = MutableStateFlow(drivePrefs.getString("provider", null))
+    val libraryProvider: StateFlow<String?> = _libraryProvider.asStateFlow()
+
+    // Cloud the open folder picker browses; set by openFolderPicker.
+    private var pickerOneDrive = false
+
     private val _driveFolderConnecting = MutableStateFlow(false)
     val driveFolderConnecting: StateFlow<Boolean> = _driveFolderConnecting.asStateFlow()
 
@@ -272,8 +284,10 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
                     drivePrefs.edit()
                         .putString("folder_id", folder.id)
                         .putString("folder_name", folderName)
+                        .remove("provider")
                         .apply()
                     _driveFolderName.value = folderName
+                    _libraryProvider.value = null
                     _syncMessage.value = application.getString(R.string.msg_drive_folder_connected, folderName)
                 } else {
                     _syncMessage.value = application.getString(R.string.msg_drive_folder_not_found, folderName)
@@ -287,8 +301,9 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
     }
 
     fun disconnectDriveFolder() {
-        drivePrefs.edit().remove("folder_id").remove("folder_name").apply()
+        drivePrefs.edit().remove("folder_id").remove("folder_name").remove("provider").apply()
         _driveFolderName.value = null
+        _libraryProvider.value = null
         _syncMessage.value = null
     }
 
@@ -308,8 +323,9 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
     private val _pickerState = MutableStateFlow(DriveFolderPickerState())
     val pickerState: StateFlow<DriveFolderPickerState> = _pickerState.asStateFlow()
 
-    fun openFolderPicker() {
-        val rootName = application.getString(R.string.drive_my_drive)
+    fun openFolderPicker(oneDrive: Boolean = false) {
+        pickerOneDrive = oneDrive
+        val rootName = if (oneDrive) "OneDrive" else application.getString(R.string.drive_my_drive)
         _pickerState.value = DriveFolderPickerState(
             isOpen = true,
             breadcrumb = listOf(BreadcrumbEntry("root", rootName))
@@ -336,7 +352,7 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
 
     private fun loadPickerFolder(folderId: String, folderName: String) = viewModelScope.launch {
         _pickerState.value = _pickerState.value.copy(loading = true, error = null, folders = emptyList())
-        val result = syncProvider.listDriveFolders(application, folderId)
+        val result = (if (pickerOneDrive) oneDrive else syncProvider).listDriveFolders(application, folderId)
         result.fold(
             onSuccess = { folders ->
                 _pickerState.value = _pickerState.value.copy(loading = false, folders = folders)
@@ -350,11 +366,14 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
     /** Called when the user presses "Selecionar esta pasta". Saves the current folder. */
     fun selectCurrentPickerFolder() {
         val current = _pickerState.value.breadcrumb.last()
+        val provider = if (pickerOneDrive) PROVIDER_ONEDRIVE else null
         drivePrefs.edit()
             .putString("folder_id", current.id)
             .putString("folder_name", current.name)
+            .putString("provider", provider)
             .apply()
         _driveFolderName.value = current.name
+        _libraryProvider.value = provider
         _syncMessage.value = application.getString(R.string.msg_drive_folder_connected, current.name)
         closeFolderPicker()
     }

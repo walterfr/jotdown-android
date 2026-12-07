@@ -29,7 +29,7 @@ import kotlin.coroutines.resumeWithException
  * App registration: tenant walterfr.onmicrosoft.com, multitenant + personal accounts,
  * redirect `<applicationId>://auth`.
  *
- * Rollout: sign-in (step 1), backup/restore (step 2). Library lands in step 3.
+ * Rollout: sign-in (step 1), backup/restore (step 2), cloud library (step 3).
  */
 class OneDriveSyncProvider : SyncProvider {
 
@@ -192,9 +192,84 @@ class OneDriveSyncProvider : SyncProvider {
     override fun hasDriveReadAccess(context: Context): Boolean = getSignedInAccountEmail(context) != null
     override fun getDriveLibraryIntent(context: Context): Intent? = null
     override suspend fun findDriveFolderByName(context: Context, name: String): Result<CloudFileInfo?> = Result.failure(notYet)
-    override suspend fun listCloudDocuments(context: Context, folderId: String): Result<List<CloudFileInfo>> = Result.failure(notYet)
-    override suspend fun downloadDriveFile(context: Context, fileId: String, destFile: File, onProgress: (Int) -> Unit): Result<Unit> = Result.failure(notYet)
-    override suspend fun listDriveFolders(context: Context, parentId: String): Result<List<CloudFileInfo>> = Result.failure(notYet)
+
+    // ── Library (Files.Read: whole drive, read-only) ──────────────────────────
+
+    override suspend fun listDriveFolders(context: Context, parentId: String): Result<List<CloudFileInfo>> = runCatching {
+        children(context, parentId).filter { it.isFolder }.sortedBy { it.name.lowercase() }
+    }
+
+    override suspend fun listCloudDocuments(context: Context, folderId: String): Result<List<CloudFileInfo>> = runCatching {
+        children(context, folderId)
+            .filter { it.isFolder || it.name.substringAfterLast('.', "").lowercase() in LIBRARY_EXTS }
+            .sortedWith(compareBy({ !it.isFolder }, { it.name.lowercase() }))
+    }
+
+    private suspend fun children(context: Context, itemId: String): List<CloudFileInfo> {
+        val token = accessToken(context)
+        val base = if (itemId.isBlank() || itemId == "root") "$DRIVE/root" else "$DRIVE/items/$itemId"
+        return withContext(Dispatchers.IO) {
+            val out = mutableListOf<CloudFileInfo>()
+            var url: String? = "$base/children?\$select=id,name,size,folder,file,lastModifiedDateTime&\$top=200"
+            while (url != null) {
+                val req = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
+                val json = http.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) throw IllegalStateException("Graph HTTP ${resp.code()}")
+                    JSONObject(resp.body()!!.string())
+                }
+                val items = json.getJSONArray("value")
+                for (i in 0 until items.length()) {
+                    val o = items.getJSONObject(i)
+                    out += CloudFileInfo(
+                        id = o.getString("id"),
+                        name = o.getString("name"),
+                        sizeBytes = o.optLong("size"),
+                        modifiedTime = o.optString("lastModifiedDateTime"),
+                        isFolder = o.has("folder"),
+                        mimeType = o.optJSONObject("file")?.optString("mimeType") ?: ""
+                    )
+                }
+                url = json.optString("@odata.nextLink").ifEmpty { null }
+            }
+            out
+        }
+    }
+
+    override suspend fun downloadDriveFile(
+        context: Context,
+        fileId: String,
+        destFile: File,
+        onProgress: (Int) -> Unit
+    ): Result<Unit> = runCatching {
+        val token = accessToken(context)
+        withContext(Dispatchers.IO) {
+            onProgress(0)
+            destFile.parentFile?.mkdirs()
+            val req = Request.Builder()
+                .url("$DRIVE/items/$fileId/content")
+                .header("Authorization", "Bearer $token")
+                .build()
+            http.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) throw IllegalStateException("download HTTP ${resp.code()}")
+                val body = resp.body()!!
+                val total = body.contentLength().takeIf { it > 0L } ?: 1L
+                body.byteStream().use { input ->
+                    destFile.outputStream().buffered().use { out ->
+                        val buffer = ByteArray(16 * 1024)
+                        var downloaded = 0L
+                        var bytes = input.read(buffer)
+                        while (bytes >= 0) {
+                            out.write(buffer, 0, bytes)
+                            downloaded += bytes
+                            onProgress(((downloaded * 99L) / total).toInt().coerceIn(0, 99))
+                            bytes = input.read(buffer)
+                        }
+                    }
+                }
+            }
+            onProgress(100)
+        }
+    }.onFailure { destFile.delete() }
 
     private companion object {
         const val CLIENT_ID = "4f6ea029-9a5a-45fa-aa4d-789837e1177b"
@@ -207,7 +282,9 @@ class OneDriveSyncProvider : SyncProvider {
             Uri.parse("https://login.microsoftonline.com/common/oauth2/v2.0/authorize"),
             Uri.parse("https://login.microsoftonline.com/common/oauth2/v2.0/token")
         )
-        const val APPROOT = "https://graph.microsoft.com/v1.0/me/drive/special/approot"
+        const val DRIVE = "https://graph.microsoft.com/v1.0/me/drive"
+        const val APPROOT = "$DRIVE/special/approot"
+        val LIBRARY_EXTS = setOf("pdf", "txt", "md")
         const val BACKUP_NAME = "jotdown_backup.zip"
         const val CHUNK = 320 * 1024 * 32 // 10 MiB; Graph requires multiples of 320 KiB
 
