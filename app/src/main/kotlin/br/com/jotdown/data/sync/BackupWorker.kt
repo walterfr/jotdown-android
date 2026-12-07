@@ -12,16 +12,15 @@ class BackupWorker(
 
     override suspend fun doWork(): Result {
         val app = applicationContext as JotdownApplication
-        val syncProvider = app.syncProvider
-        
-        // Check if signed in
-        val email = syncProvider.getSignedInAccountEmail(app)
-        if (email == null) {
+        // Back up to every cloud the user is signed in to (Google Drive, OneDrive).
+        val providers = listOf(app.syncProvider, app.oneDriveProvider)
+            .filter { it.getSignedInAccountEmail(app) != null }
+        if (providers.isEmpty()) {
             return Result.failure()
         }
 
-        val result = syncProvider.backupNow(app)
-        return if (result.isSuccess) {
+        val ok = providers.map { it.backupNow(app) }.all { it.isSuccess }
+        return if (ok) {
             Result.success()
         } else {
             Result.retry()

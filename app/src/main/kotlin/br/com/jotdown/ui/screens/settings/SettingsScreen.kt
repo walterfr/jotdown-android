@@ -293,6 +293,24 @@ fun SettingsScreen(
                 OutlinedButton(onClick = { viewModel.signOutOneDrive() }) {
                     Text(stringResource(R.string.settings_disconnect))
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { viewModel.backupOneDrive() }, enabled = !isSyncing) {
+                        Icon(Icons.Default.CloudUpload, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_backup_now))
+                    }
+                    Button(
+                        onClick = { viewModel.restoreOneDrive() },
+                        enabled = !isSyncing,
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+                    ) {
+                        Icon(Icons.Default.CloudDownload, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.settings_restore))
+                    }
+                }
+                if (isSyncing) CircularProgressIndicator()
+                syncMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             }
             } // isPro
 

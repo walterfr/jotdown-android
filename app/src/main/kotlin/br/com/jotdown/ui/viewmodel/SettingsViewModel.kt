@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import br.com.jotdown.JotdownApplication
 import br.com.jotdown.R
 import br.com.jotdown.data.sync.CloudFileInfo
+import br.com.jotdown.data.sync.SyncProvider
 import br.com.jotdown.util.BackupUtil
 import br.com.jotdown.util.WebDavSyncUtil
 import kotlinx.coroutines.delay
@@ -193,11 +194,14 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
         _oneDriveEmail.value = null
     }
 
-    fun backupNow() {
+    fun backupOneDrive() = backupNow(oneDrive)
+    fun restoreOneDrive() = restoreNow(oneDrive)
+
+    fun backupNow(provider: SyncProvider = syncProvider) {
         viewModelScope.launch {
             _isSyncing.value = true
             _syncMessage.value = application.getString(R.string.msg_backup_running)
-            val result = syncProvider.backupNow(application)
+            val result = provider.backupNow(application)
             _isSyncing.value = false
             if (result.isSuccess) {
                 _syncMessage.value = application.getString(R.string.msg_backup_done)
@@ -207,11 +211,11 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
         }
     }
 
-    fun restoreNow() {
+    fun restoreNow(provider: SyncProvider = syncProvider) {
         viewModelScope.launch {
             _isSyncing.value = true
             _syncMessage.value = application.getString(R.string.msg_restore_starting)
-            val result = syncProvider.restoreNow(application)
+            val result = provider.restoreNow(application)
             _isSyncing.value = false
             if (result.isSuccess) {
                 _syncMessage.value = application.getString(R.string.msg_restore_done)
