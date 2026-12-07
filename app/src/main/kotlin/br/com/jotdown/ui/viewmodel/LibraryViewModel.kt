@@ -198,6 +198,8 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
     private val _driveError = MutableStateFlow<String?>(null)
     val driveError: StateFlow<String?> = _driveError.asStateFlow()
 
+    private var driveRootId: String? = null
+
     private val _drivePath = MutableStateFlow<List<CloudFileInfo>>(emptyList())
     val drivePath: StateFlow<List<CloudFileInfo>> = _drivePath.asStateFlow()
 
@@ -213,6 +215,11 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
         if (rootFolderId == null) {
             _driveError.value = application.getString(R.string.err_drive_not_configured)
             return@launch
+        }
+        // Library folder (or cloud) changed in Settings: the old subfolder path no longer applies.
+        if (rootFolderId != driveRootId) {
+            driveRootId = rootFolderId
+            _drivePath.value = emptyList()
         }
         val currentFolderId = _drivePath.value.lastOrNull()?.id ?: rootFolderId
 

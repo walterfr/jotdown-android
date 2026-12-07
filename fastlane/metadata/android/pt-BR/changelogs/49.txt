@@ -1,0 +1,4 @@
+v3.4.0:
+• Suporte ao OneDrive (Pro): entre com sua conta Microsoft (contas institucionais podem exigir aprovação do administrador)
+• Backup e restauração da biblioteca no OneDrive; o backup automático vai para todas as nuvens conectadas
+• Navegue e baixe PDFs de uma pasta do OneDrive na aba Nuvem

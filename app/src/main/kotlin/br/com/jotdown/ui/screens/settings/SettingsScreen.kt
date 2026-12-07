@@ -143,38 +143,6 @@ fun SettingsScreen(
 
                 HorizontalDivider()
 
-                Text(stringResource(R.string.settings_auto_backup), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.settings_auto_backup_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
-
-                var expanded by remember { mutableStateOf(false) }
-                val defaultFrequency = stringResource(R.string.freq_1h)
-                var selectedFrequency by remember { mutableStateOf(defaultFrequency) }
-
-                Box {
-                    OutlinedButton(onClick = { expanded = true }) {
-                        Text(stringResource(R.string.settings_frequency, selectedFrequency))
-                    }
-                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                        listOf(
-                            stringResource(R.string.freq_1h) to 1L,
-                            stringResource(R.string.freq_6h) to 6L,
-                            stringResource(R.string.freq_12h) to 12L,
-                            stringResource(R.string.freq_24h) to 24L
-                        ).forEach { (label, hours) ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                onClick = {
-                                    selectedFrequency = label
-                                    expanded = false
-                                    viewModel.schedulePeriodicBackup(hours)
-                                }
-                            )
-                        }
-                    }
-                }
-
-                HorizontalDivider()
-
                 Text(stringResource(R.string.settings_manual_actions), style = MaterialTheme.typography.titleMedium)
                 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -335,6 +303,40 @@ fun SettingsScreen(
                         Icon(Icons.Default.FolderOpen, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.settings_browse_folder))
+                    }
+                }
+            }
+
+            // ── Automatic backup: BackupWorker uploads to every connected cloud ──
+            if (signedInEmail != null || oneDriveEmail != null) {
+                HorizontalDivider()
+                Text(stringResource(R.string.settings_auto_backup), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_auto_backup_desc), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.outline)
+
+                var expanded by remember { mutableStateOf(false) }
+                val defaultFrequency = stringResource(R.string.freq_1h)
+                var selectedFrequency by remember { mutableStateOf(defaultFrequency) }
+
+                Box {
+                    OutlinedButton(onClick = { expanded = true }) {
+                        Text(stringResource(R.string.settings_frequency, selectedFrequency))
+                    }
+                    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                        listOf(
+                            stringResource(R.string.freq_1h) to 1L,
+                            stringResource(R.string.freq_6h) to 6L,
+                            stringResource(R.string.freq_12h) to 12L,
+                            stringResource(R.string.freq_24h) to 24L
+                        ).forEach { (label, hours) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    selectedFrequency = label
+                                    expanded = false
+                                    viewModel.schedulePeriodicBackup(hours)
+                                }
+                            )
+                        }
                     }
                 }
             }

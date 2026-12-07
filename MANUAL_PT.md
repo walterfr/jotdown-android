@@ -1,4 +1,4 @@
-# Jotdown v3.3.2 — Manual de Utilização
+# Jotdown v3.4.0 — Manual de Utilização
 
 ## Visão Geral
 
@@ -180,7 +180,8 @@ No leitor, cada ferramenta aceita **cor personalizada** e **espessura do traço*
 - **Offline por padrão**: leitura, anotações e organização funcionam sem internet. A rede só é usada, sob demanda, para buscar metadados por DOI (CrossRef) ou ISBN (Open Library) e para baixar dicionários
 - **Dicionários offline**: em **Configurações → Leitura e Dicionários**, baixe ou remova os dicionários de Português e Inglês
 - **Backup local**: no menu da biblioteca, **Exportar Backup** gera um `.zip` com toda a biblioteca; **Importar Backup** restaura (substitui a biblioteca atual)
-- **Backup no Google Drive** (Pro, versão da Play Store): **Configurações → Backup Automático**, depois de conectar a conta Google. Não existe na versão do F-Droid
+- **Backup no Google Drive e no OneDrive** (Pro, versão da Play Store): em **Configurações**, conecte a conta Google e/ou Microsoft. Contas Microsoft institucionais (escola/trabalho) podem precisar de aprovação do administrador da instituição. O backup automático vai para todas as nuvens conectadas; no OneDrive ele fica em **Aplicativos/Jotdown**. Não existe na versão do F-Droid
+- **Biblioteca na nuvem** (Pro): escolha uma pasta do Google Drive *ou* do OneDrive em **Configurações**; os PDFs dela aparecem na aba **Nuvem** para baixar. Só uma nuvem por vez alimenta a aba
 - **Idioma**: o app fica em Português ou Inglês conforme o idioma do sistema
 
 ---
@@ -198,5 +199,5 @@ No leitor, cada ferramenta aceita **cor personalizada** e **espessura do traço*
 ---
 
 ## Versão
-**Jotdown v3.3.2** — Build 48  
+**Jotdown v3.4.0** — Build 49  
 Última atualização: Dezembro 2026

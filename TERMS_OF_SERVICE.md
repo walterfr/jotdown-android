@@ -20,10 +20,10 @@ O Jotdown é um software livre e de código aberto distribuído sob os termos da
 - Recursos opcionais que utilizam conexão à internet sob demanda incluem:
   - Importação de metadados bibliográficos via DOI (API pública CrossRef);
   - Download de dicionários offline;
-  - Sincronização e backup em nuvem via Google Drive (disponível na versão distribuída pelo Google Play).
+  - Sincronização e backup em nuvem via Google Drive e Microsoft OneDrive (disponível na versão distribuída pelo Google Play).
 
 ### 4. Recursos Pro e Compras no Aplicativo (Google Play)
-- A versão distribuída na Google Play Store oferece uma compra única opcional (*Pro Unlock*) processada exclusivamente pelo **Google Play Billing** (ex.: sincronização com Google Drive e múltiplas abas de leitura).
+- A versão distribuída na Google Play Store oferece uma compra única opcional (*Pro Unlock*) processada exclusivamente pelo **Google Play Billing** (ex.: sincronização com Google Drive e OneDrive e múltiplas abas de leitura).
 - Pagamentos, reembolsos, tributos e gerenciamento de compras seguem as políticas e os Termos de Serviço do Google Play.
 
 ### 5. Isenção de Garantias e Limitação de Responsabilidade
@@ -53,10 +53,10 @@ Jotdown is free and open-source software licensed under the **GNU General Public
 - Optional network features triggered on demand include:
   - Bibliographic metadata lookup by DOI (CrossRef public API);
   - Offline dictionary downloads;
-  - Cloud backup and synchronization via Google Drive (in the Google Play edition).
+  - Cloud backup and synchronization via Google Drive and Microsoft OneDrive (in the Google Play edition).
 
 ### 4. Pro Features and In-App Purchases (Google Play)
-- The Google Play Store edition offers an optional one-time in-app purchase (*Pro Unlock*) processed exclusively through **Google Play Billing** (unlocking Google Drive synchronization and multi-document reader tabs).
+- The Google Play Store edition offers an optional one-time in-app purchase (*Pro Unlock*) processed exclusively through **Google Play Billing** (unlocking Google Drive and OneDrive synchronization and multi-document reader tabs).
 - All billing, taxes, and refund requests are governed by Google Play's Terms of Service and refund policies.
 
 ### 5. Disclaimer of Warranties and Limitation of Liability

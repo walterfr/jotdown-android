@@ -1,0 +1,4 @@
+v3.4.0:
+• OneDrive support (Pro): sign in with your Microsoft account (work/school accounts may need admin approval)
+• Back up and restore your library on OneDrive; automatic backup goes to every connected cloud
+• Browse and download PDFs from a OneDrive folder in the Cloud tab

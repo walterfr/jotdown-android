@@ -109,7 +109,7 @@
 
     <!-- Pro unlock -->
     <string name="pro_unlock_title">Pro</string>
-    <string name="pro_unlock_desc">Backup e biblioteca no Google Drive, mais leitura em várias abas. O suporte ao OneDrive será incluído nesta compra quando estiver disponível.</string>
+    <string name="pro_unlock_desc">Backup e biblioteca no Google Drive e no OneDrive, mais leitura em várias abas.</string>
     <string name="pro_unlock_button">Desbloquear por %1$s</string>
     <string name="pro_unlock_button_loading">Desbloquear</string>
 
@@ -120,7 +120,7 @@
     <string name="settings_connected_as">Conectado como:\n%1$s</string>
     <string name="settings_disconnect">Desconectar</string>
     <string name="settings_auto_backup">Backup Automático</string>
-    <string name="settings_auto_backup_desc">Escolha a frequência para realizar backup em segundo plano.</string>
+    <string name="settings_auto_backup_desc">Escolha a frequência do backup em segundo plano. Ele vai para todas as nuvens conectadas.</string>
     <string name="settings_frequency">Frequência: %1$s</string>
     <string name="freq_1h">1 Hora</string>
     <string name="freq_6h">6 Horas</string>
