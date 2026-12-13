@@ -1,6 +1,7 @@
 package br.com.jotdown.util
 
 import br.com.jotdown.data.entity.DocumentEntity
+import br.com.jotdown.data.entity.authors
 
 /**
  * Formata citações no padrão ABNT NBR 6023:2018.
@@ -155,15 +156,13 @@ object AbntUtil {
     private fun joinParts(vararg parts: String): String =
         parts.filter { it.isNotBlank() }.joinToString(" ")
 
+    /** NBR 6023:2018 8.1.1.2 — all authors, separated by semicolons. */
     private fun formatAuthor(doc: DocumentEntity): String {
-        val last = doc.authorLastName.trim()
-        if (last.isBlank()) return ""
-        val first = doc.authorFirstName.trim()
-        return buildString {
-            append(last.uppercase())
-            if (first.isNotBlank()) append(", $first")
-            append(".")
-        }
+        val authors = doc.authors
+        if (authors.isEmpty()) return ""
+        return authors.joinToString("; ") { a ->
+            if (a.first.isNotBlank()) "${a.last.uppercase()}, ${a.first}" else a.last.uppercase()
+        } + "."
     }
 
     private fun formatTitleBold(doc: DocumentEntity): String {

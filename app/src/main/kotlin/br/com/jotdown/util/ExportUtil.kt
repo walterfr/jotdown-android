@@ -3,6 +3,7 @@ package br.com.jotdown.util
 import br.com.jotdown.data.entity.AnnotationEntity
 import br.com.jotdown.data.entity.DocumentEntity
 import br.com.jotdown.data.entity.HighlightEntity
+import br.com.jotdown.data.entity.authors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -29,8 +30,10 @@ object ExportUtil {
         // ── Metadados ────────────────────────────────────────────────────────
         appendLine("## Metadados")
         appendLine()
-        if (doc.authorLastName.isNotBlank())
-            appendLine("- **Autor:** ${doc.authorLastName}${if (doc.authorFirstName.isNotBlank()) ", ${doc.authorFirstName}" else ""}")
+        val authors = doc.authors
+        if (authors.isNotEmpty())
+            appendLine("- **${if (authors.size > 1) "Autores" else "Autor"}:** " +
+                authors.joinToString("; ") { if (it.first.isNotBlank()) "${it.last}, ${it.first}" else it.last })
         if (doc.year.isNotBlank())
             appendLine("- **Ano:** ${doc.year}")
         if (doc.publisher.isNotBlank())

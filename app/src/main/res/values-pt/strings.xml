@@ -281,6 +281,8 @@
     <string name="doctype_legal">Documento Jurídico</string>
     <string name="meta_last_name">Sobrenome</string>
     <string name="meta_first_name">Nome</string>
+    <string name="meta_co_authors">Outros autores</string>
+    <string name="meta_co_authors_hint">Sobrenome, Nome; Sobrenome, Nome</string>
     <string name="meta_article_title">Título do Artigo</string>
     <string name="meta_journal_title">Título da Revista / Jornal</string>
     <string name="meta_city">Local (Cidade)</string>

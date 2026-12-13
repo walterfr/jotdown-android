@@ -942,7 +942,7 @@ fun ReaderScreen(
             document = document,
             highlights = highlights,
             pageOffset = pageOffset,
-            onSave = { p -> viewModel.saveMetadata(p.docType, p.authorLastName, p.authorFirstName, p.title, p.subtitle, p.edition, p.city, p.publisher, p.year, p.journal, p.volume, p.pages, p.url, p.accessDate, p.doi, p.isbn) },
+            onSave = { p -> viewModel.saveMetadata(p.docType, p.authorLastName, p.authorFirstName, p.title, p.subtitle, p.edition, p.city, p.publisher, p.year, p.journal, p.volume, p.pages, p.url, p.accessDate, p.doi, p.isbn, p.coAuthors) },
             onUpdateHighlight = { id, text -> viewModel.updateHighlight(id, text) },
             onDeleteHighlight = { id -> viewModel.deleteHighlight(id) },
             onDismiss = { showSidebar = false },
@@ -2130,7 +2130,6 @@ fun PdfViewer(
                         doubleTapToDeselect = doubleTapToDeselect,
                         twoFingerScroll = twoFingerScroll,
                         onDoubleTapDeselect = onDoubleTapDeselect,
-                        onWordSelected = {},
                         onOcrSuccess = { text, rectsJson -> onOcrSuccess(pageNumber, text, rectsJson) },
                         onQuickHighlight = { text, rectsJson, style, colorHex ->
                             onQuickHighlight(pageNumber, text, rectsJson, style, colorHex)
@@ -2211,7 +2210,6 @@ fun PdfViewer(
                         doubleTapToDeselect = doubleTapToDeselect,
                         twoFingerScroll = twoFingerScroll,
                         onDoubleTapDeselect = onDoubleTapDeselect,
-                        onWordSelected = {},
                         onOcrSuccess = { text, rectsJson -> onOcrSuccess(pageNumber, text, rectsJson) },
                         onQuickHighlight = { text, rectsJson, style, colorHex ->
                             onQuickHighlight(pageNumber, text, rectsJson, style, colorHex)
@@ -2254,7 +2252,6 @@ fun PdfPage(
     activeSearchQuery: String = "",
     eraserMode: EraserMode = EraserMode.STROKE,
     stylusButtonAction: String = "ERASER",
-    onWordSelected: (String) -> Unit,
     onOcrSuccess: (String, String) -> Unit,
     onQuickHighlight: (String, String, String, String) -> Unit,
     onTapHighlight: (HighlightEntity) -> Unit,
@@ -2546,9 +2543,6 @@ fun PdfPage(
                             .size(pdfWidthDp, pdfHeightDp)
                             .pointerInput(activeTool, pdfBmpW, pdfHeightPx, drawScale) {
                                 detectTapGestures(
-                                    onDoubleTap = {
-                                        onWordSelected("example")
-                                    },
                                     onTap = { tapOffset ->
                                         if (activeTool == Tool.NONE) {
                                             val logicalX = tapOffset.x / drawScale

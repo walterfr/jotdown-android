@@ -45,5 +45,21 @@ data class DocumentEntity(
     @ColumnInfo(defaultValue = "VERTICAL")
     val readingMode: String = "VERTICAL",
     @ColumnInfo(defaultValue = "0")
-    val isLocked: Boolean = false
+    val isLocked: Boolean = false,
+    /** Authors after the first, as "Last, First; Last, First". */
+    @ColumnInfo(defaultValue = "")
+    val coAuthors: String = ""
 )
+
+data class Author(val last: String, val first: String)
+
+/** First author (authorLastName/authorFirstName) followed by the parsed [DocumentEntity.coAuthors]. */
+val DocumentEntity.authors: List<Author>
+    get() {
+        val head = Author(authorLastName.trim(), authorFirstName.trim()).takeIf { it.last.isNotBlank() }
+        val rest = coAuthors.split(';').map { it.trim() }.filter { it.isNotEmpty() }.map { entry ->
+            val comma = entry.indexOf(',')
+            if (comma < 0) Author(entry, "") else Author(entry.substring(0, comma).trim(), entry.substring(comma + 1).trim())
+        }
+        return listOfNotNull(head) + rest
+    }

@@ -281,6 +281,8 @@
     <string name="doctype_legal">Legal Document</string>
     <string name="meta_last_name">Last Name</string>
     <string name="meta_first_name">First Name</string>
+    <string name="meta_co_authors">Other authors</string>
+    <string name="meta_co_authors_hint">Last, First; Last, First</string>
     <string name="meta_article_title">Article Title</string>
     <string name="meta_journal_title">Journal / Newspaper Title</string>
     <string name="meta_city">Location (City)</string>

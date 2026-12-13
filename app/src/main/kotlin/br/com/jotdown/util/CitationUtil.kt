@@ -1,6 +1,7 @@
 package br.com.jotdown.util
 
 import br.com.jotdown.data.entity.DocumentEntity
+import br.com.jotdown.data.entity.authors
 
 /**
  * Utilitário central de citações do Jotdown:
@@ -81,12 +82,9 @@ object CitationUtil {
 
         val fields = mutableListOf<Pair<String, String>>()
 
-        // Autores: BibTeX requer "Sobrenome, Nome"
-        val authorStr = buildString {
-            if (doc.authorLastName.isNotBlank()) {
-                append(doc.authorLastName.trim())
-                if (doc.authorFirstName.isNotBlank()) append(", ${doc.authorFirstName.trim()}")
-            }
+        // Autores: BibTeX requer "Sobrenome, Nome", separados por " and "
+        val authorStr = doc.authors.joinToString(" and ") { a ->
+            if (a.first.isNotBlank()) "${a.last}, ${a.first}" else a.last
         }
         if (authorStr.isNotBlank()) fields.add("author" to "{$authorStr}")
 
@@ -138,17 +136,18 @@ object CitationUtil {
         append("}")
     }
 
+    /** APA 7: "Souza, A." / "Souza, A., & Lima, J." / "Souza, A., Lima, J., & Costa, P." */
+    // ponytail: lists every author; APA's 21+ rule (19 names, "…", last) not applied.
     private fun StringBuilder.appendApaAuthor(doc: DocumentEntity) {
-        if (doc.authorLastName.isNotBlank()) {
-            append(doc.authorLastName.trim())
-            if (doc.authorFirstName.isNotBlank()) {
-                val initials = doc.authorFirstName.trim().split("\\s+".toRegex())
-                    .filter { it.isNotEmpty() }
-                    .joinToString(" ") { "${it.first().uppercaseChar()}." }
-                append(", $initials")
-            }
-            append(" ")
+        val names = doc.authors.map { a ->
+            val initials = a.first.split("\\s+".toRegex())
+                .filter { it.isNotEmpty() }
+                .joinToString(" ") { "${it.first().uppercaseChar()}." }
+            if (initials.isNotBlank()) "${a.last}, $initials" else a.last
         }
+        if (names.isEmpty()) return
+        append(if (names.size == 1) names[0] else names.dropLast(1).joinToString(", ") + ", & " + names.last())
+        append(" ")
     }
 
     private fun generateCiteKey(doc: DocumentEntity): String {

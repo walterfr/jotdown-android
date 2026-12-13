@@ -63,7 +63,8 @@ class DocumentRepository(
         id: String, type: String, last: String, first: String, title: String,
         subtitle: String, edition: String, city: String, publisher: String,
         year: String, journal: String, volume: String, pages: String,
-        url: String, accessDate: String, doi: String = "", isbn: String = ""
+        url: String, accessDate: String, doi: String = "", isbn: String = "",
+        coAuthors: String? = null
     ) { 
         getDocumentById(id)?.let { 
             upsertDocument(it.copy(
@@ -72,7 +73,8 @@ class DocumentRepository(
                 publisher = publisher, year = year, journal = journal, volume = volume,
                 pages = pages, url = url, accessDate = accessDate,
                 doi = if (doi.isNotBlank()) doi else it.doi,
-                isbn = if (isbn.isNotBlank()) isbn else it.isbn
+                isbn = if (isbn.isNotBlank()) isbn else it.isbn,
+                coAuthors = coAuthors ?: it.coAuthors
             )) 
         } 
     }
@@ -173,10 +175,14 @@ class DocumentRepository(
                     title = metadata.title.takeIf { t -> t.isNotBlank() } ?: it.title,
                     authorFirstName = metadata.authorFirstName.takeIf { a -> a.isNotBlank() } ?: it.authorFirstName,
                     authorLastName = metadata.authorLastName.takeIf { a -> a.isNotBlank() } ?: it.authorLastName,
+                    // A new first author replaces the whole author list.
+                    coAuthors = if (metadata.authorLastName.isNotBlank()) metadata.coAuthors else it.coAuthors,
                     publisher = metadata.publisher.takeIf { p -> p.isNotBlank() } ?: it.publisher,
                     year = metadata.year.takeIf { y -> y.isNotBlank() } ?: it.year,
                     journal = metadata.journal.takeIf { j -> j.isNotBlank() } ?: it.journal,
                     volume = metadata.volume.takeIf { v -> v.isNotBlank() } ?: it.volume,
+                    // In articles the "edition" field holds the issue number (ABNT "n.").
+                    edition = metadata.issue.takeIf { n -> n.isNotBlank() } ?: it.edition,
                     pages = metadata.pages.takeIf { p -> p.isNotBlank() } ?: it.pages
                 ))
             }
@@ -194,6 +200,7 @@ class DocumentRepository(
                     subtitle = metadata.subtitle.takeIf { s -> s.isNotBlank() } ?: it.subtitle,
                     authorFirstName = metadata.authorFirstName.takeIf { a -> a.isNotBlank() } ?: it.authorFirstName,
                     authorLastName = metadata.authorLastName.takeIf { a -> a.isNotBlank() } ?: it.authorLastName,
+                    coAuthors = if (metadata.authorLastName.isNotBlank()) metadata.coAuthors else it.coAuthors,
                     publisher = metadata.publisher.takeIf { p -> p.isNotBlank() } ?: it.publisher,
                     year = metadata.year.takeIf { y -> y.isNotBlank() } ?: it.year,
                     pages = metadata.pages.takeIf { p -> p.isNotBlank() } ?: it.pages

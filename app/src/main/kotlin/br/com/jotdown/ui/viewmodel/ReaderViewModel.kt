@@ -320,9 +320,10 @@ class ReaderViewModel(
         docType: String, authorLastName: String, authorFirstName: String,
         title: String, subtitle: String, edition: String, city: String,
         publisher: String, year: String, journal: String, volume: String,
-        pages: String, url: String, accessDate: String, doi: String = "", isbn: String = ""
+        pages: String, url: String, accessDate: String, doi: String = "", isbn: String = "",
+        coAuthors: String? = null // null keeps the stored value
     ) = viewModelScope.launch(Dispatchers.IO) {
-        repository.updateMetadata(documentId, docType, authorLastName, authorFirstName, title, subtitle, edition, city, publisher, year, journal, volume, pages, url, accessDate, doi, isbn)
+        repository.updateMetadata(documentId, docType, authorLastName, authorFirstName, title, subtitle, edition, city, publisher, year, journal, volume, pages, url, accessDate, doi, isbn, coAuthors)
         _document.value = repository.getDocumentById(documentId)
     }
 }

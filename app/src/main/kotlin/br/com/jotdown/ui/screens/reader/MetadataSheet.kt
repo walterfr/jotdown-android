@@ -33,6 +33,7 @@ import androidx.compose.ui.window.DialogProperties
 import br.com.jotdown.R
 import br.com.jotdown.data.entity.DocumentEntity
 import br.com.jotdown.data.entity.HighlightEntity
+import br.com.jotdown.data.entity.authors
 import br.com.jotdown.ui.viewmodel.MetadataImportStatus
 import java.io.File
 import java.io.FileOutputStream
@@ -53,7 +54,8 @@ data class MetadataParams(
     val url: String,
     val accessDate: String,
     val doi: String = "",
-    val isbn: String = ""
+    val isbn: String = "",
+    val coAuthors: String = ""
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,6 +71,7 @@ fun MetadataSheet(
     var docType by remember { mutableStateOf(document?.docType?.takeIf { it.isNotBlank() } ?: "Livro / Monografia") }
     var authorLastName by remember { mutableStateOf(document?.authorLastName ?: "") }
     var authorFirstName by remember { mutableStateOf(document?.authorFirstName ?: "") }
+    var coAuthors by remember { mutableStateOf(document?.coAuthors ?: "") }
     var title by remember { mutableStateOf(document?.title ?: "") }
     var subtitle by remember { mutableStateOf(document?.subtitle ?: "") }
     var edition by remember { mutableStateOf(document?.edition ?: "") }
@@ -88,6 +91,7 @@ fun MetadataSheet(
             if (it.docType.isNotBlank()) docType = it.docType
             authorLastName = it.authorLastName
             authorFirstName = it.authorFirstName
+            coAuthors = it.coAuthors
             title = it.title
             subtitle = it.subtitle
             edition = it.edition
@@ -109,18 +113,18 @@ fun MetadataSheet(
     val editableHighlights = remember(highlights) { mutableStateMapOf<Long, String>().apply { highlights.forEach { put(it.id, it.text) } } }
 
     // 🛡️ MOTOR ABNT & APA 7
-    val currentDocEntity = remember(document, docType, authorLastName, authorFirstName, title, subtitle, edition, city, publisher, year, journal, volume, pages, url, accessDate, doiInput, isbnInput) {
+    val currentDocEntity = remember(document, docType, authorLastName, authorFirstName, coAuthors, title, subtitle, edition, city, publisher, year, journal, volume, pages, url, accessDate, doiInput, isbnInput) {
         document?.copy(
             docType = docType, authorLastName = authorLastName, authorFirstName = authorFirstName,
             title = title, subtitle = subtitle, edition = edition, city = city, publisher = publisher,
             year = year, journal = journal, volume = volume, pages = pages, url = url, accessDate = accessDate,
-            doi = doiInput, isbn = isbnInput
+            doi = doiInput, isbn = isbnInput, coAuthors = coAuthors
         ) ?: DocumentEntity(
             id = "", fileName = "", title = title, dateAdded = 0L, pdfFilePath = "",
             docType = docType, authorLastName = authorLastName, authorFirstName = authorFirstName,
             subtitle = subtitle, edition = edition, city = city, publisher = publisher,
             year = year, journal = journal, volume = volume, pages = pages, url = url, accessDate = accessDate,
-            doi = doiInput, isbn = isbnInput
+            doi = doiInput, isbn = isbnInput, coAuthors = coAuthors
         )
     }
 
@@ -130,7 +134,13 @@ fun MetadataSheet(
 
         append("## Fichamento\n\n**Referência (ABNT):** $ref\n\n**Referência (APA 7ª ed.):** $apaRef\n\n## Destaques\n")
         
-        val citationName = if (docType == "Documento Jur\u00eddico") authorLastName.uppercase() else authorLastName
+        // NBR 10520: up to three surnames separated by ";", four or more → first + "et al."
+        val surnames = currentDocEntity.authors.map { it.last }
+        val citationName = when {
+            docType == "Documento Jur\u00eddico" -> authorLastName.uppercase()
+            surnames.size > 3 -> "${surnames.first()} et al."
+            else -> surnames.joinToString("; ")
+        }
         val citationYear = if (year.isNotBlank()) year else "S.d."
 
         highlights.forEachIndexed { index, h ->
@@ -165,6 +175,7 @@ fun MetadataSheet(
                     when (docType) {
                         "Artigo de Peri\u00f3dico" -> {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(value = authorLastName, onValueChange = { authorLastName = it }, label = { Text(stringResource(R.string.meta_last_name)) }, modifier = Modifier.weight(1f)); OutlinedTextField(value = authorFirstName, onValueChange = { authorFirstName = it }, label = { Text(stringResource(R.string.meta_first_name)) }, modifier = Modifier.weight(1f)) }; Spacer(Modifier.height(8.dp))
+                            CoAuthorsField(coAuthors) { coAuthors = it }; Spacer(Modifier.height(8.dp))
                             OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.meta_article_title)) }, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp))
                             OutlinedTextField(value = journal, onValueChange = { journal = it }, label = { Text(stringResource(R.string.meta_journal_title)) }, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text(stringResource(R.string.meta_city)) }, modifier = Modifier.weight(1f)); OutlinedTextField(value = volume, onValueChange = { volume = it }, label = { Text(stringResource(R.string.meta_volume)) }, modifier = Modifier.weight(1f)) }; Spacer(Modifier.height(8.dp))
@@ -172,6 +183,7 @@ fun MetadataSheet(
                         }
                         "Cap\u00edtulo de Livro" -> {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(value = authorLastName, onValueChange = { authorLastName = it }, label = { Text(stringResource(R.string.meta_last_name_chapter)) }, modifier = Modifier.weight(1f)); OutlinedTextField(value = authorFirstName, onValueChange = { authorFirstName = it }, label = { Text(stringResource(R.string.meta_first_name)) }, modifier = Modifier.weight(1f)) }; Spacer(Modifier.height(8.dp))
+                            CoAuthorsField(coAuthors) { coAuthors = it }; Spacer(Modifier.height(8.dp))
                             OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.meta_chapter_title)) }, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp))
                             OutlinedTextField(value = subtitle, onValueChange = { subtitle = it }, label = { Text(stringResource(R.string.meta_book_author)) }, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp))
                             OutlinedTextField(value = journal, onValueChange = { journal = it }, label = { Text(stringResource(R.string.meta_book_title)) }, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp))
@@ -180,6 +192,7 @@ fun MetadataSheet(
                         }
                         "Trabalho Acad\u00eamico" -> {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(value = authorLastName, onValueChange = { authorLastName = it }, label = { Text(stringResource(R.string.meta_last_name)) }, modifier = Modifier.weight(1f)); OutlinedTextField(value = authorFirstName, onValueChange = { authorFirstName = it }, label = { Text(stringResource(R.string.meta_first_name)) }, modifier = Modifier.weight(1f)) }; Spacer(Modifier.height(8.dp))
+                            CoAuthorsField(coAuthors) { coAuthors = it }; Spacer(Modifier.height(8.dp))
                             OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.meta_work_title)) }, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(value = journal, onValueChange = { journal = it }, label = { Text(stringResource(R.string.meta_degree_course)) }, modifier = Modifier.weight(1f)); OutlinedTextField(value = year, onValueChange = { year = it }, label = { Text(stringResource(R.string.meta_deposit_year)) }, modifier = Modifier.weight(1f)) }; Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(value = publisher, onValueChange = { publisher = it }, label = { Text(stringResource(R.string.meta_institution)) }, modifier = Modifier.weight(1f)); OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text(stringResource(R.string.meta_city)) }, modifier = Modifier.weight(1f)) }
@@ -192,6 +205,7 @@ fun MetadataSheet(
                         }
                         else -> { // Livro / Monografia
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(value = authorLastName, onValueChange = { authorLastName = it }, label = { Text(stringResource(R.string.meta_last_name)) }, modifier = Modifier.weight(1f)); OutlinedTextField(value = authorFirstName, onValueChange = { authorFirstName = it }, label = { Text(stringResource(R.string.meta_first_name)) }, modifier = Modifier.weight(1f)) }; Spacer(Modifier.height(8.dp))
+                            CoAuthorsField(coAuthors) { coAuthors = it }; Spacer(Modifier.height(8.dp))
                             OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(stringResource(R.string.meta_opus_title)) }, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp))
                             OutlinedTextField(value = subtitle, onValueChange = { subtitle = it }, label = { Text(stringResource(R.string.meta_subtitle)) }, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(8.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedTextField(value = edition, onValueChange = { edition = it }, label = { Text(stringResource(R.string.meta_edition)) }, modifier = Modifier.weight(1f)); OutlinedTextField(value = city, onValueChange = { city = it }, label = { Text(stringResource(R.string.meta_city)) }, modifier = Modifier.weight(1f)) }; Spacer(Modifier.height(8.dp))
@@ -237,7 +251,7 @@ fun MetadataSheet(
                 Column(modifier = Modifier.background(Color(0xFF1E1B4B)).padding(16.dp)) {
                     Button(onClick = {
                         highlights.forEach { h -> val newText = editableHighlights[h.id]; if (newText != null && newText != h.text) { onUpdateHighlight(h.id, newText) } }
-                        onSave(MetadataParams(docType, authorLastName, authorFirstName, title, subtitle, edition, city, publisher, year, journal, volume, pages, url, accessDate, doiInput, isbnInput))
+                        onSave(MetadataParams(docType, authorLastName, authorFirstName, title, subtitle, edition, city, publisher, year, journal, volume, pages, url, accessDate, doiInput, isbnInput, coAuthors))
                         onDismiss()
                     }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5))) { Text(stringResource(R.string.meta_save)) }
                     Spacer(Modifier.height(8.dp))
@@ -359,4 +373,14 @@ private fun docTypeLabelRes(docType: String): Int = when (docType) {
     "Trabalho Acadêmico"  -> R.string.doctype_thesis
     "Documento Jurídico"  -> R.string.doctype_legal
     else                       -> R.string.doctype_book
+}
+
+@Composable
+private fun CoAuthorsField(value: String, onValueChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value, onValueChange = onValueChange,
+        label = { Text(stringResource(R.string.meta_co_authors)) },
+        supportingText = { Text(stringResource(R.string.meta_co_authors_hint)) },
+        modifier = Modifier.fillMaxWidth()
+    )
 }
