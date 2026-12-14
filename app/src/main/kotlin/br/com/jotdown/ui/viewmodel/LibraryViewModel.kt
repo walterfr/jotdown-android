@@ -2,8 +2,6 @@ package br.com.jotdown.ui.viewmodel
 
 import android.content.Context
 import android.net.Uri
-import android.provider.OpenableColumns
-import android.util.Log
 import androidx.lifecycle.*
 import br.com.jotdown.JotdownApplication
 import br.com.jotdown.R
@@ -353,32 +351,13 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
     // ── Local Import ─────────────────────────────────────────────────────────
 
     fun importPdf(context: Context, uri: Uri) = viewModelScope.launch {
-        withContext(Dispatchers.IO) {
-            try {
-                var fileName = "documento.pdf"
-                if (uri.scheme == "content") {
-                    context.contentResolver.query(uri, null, null, null, null)?.use { if (it.moveToFirst()) { val idx = it.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (idx >= 0) fileName = it.getString(idx) } }
-                }
-                val docId = UUID.randomUUID().toString()
-                val pdfDir = File(context.filesDir, "pdfs").also { it.mkdirs() }
-                val pdfFile = File(pdfDir, "$docId.pdf")
-                context.contentResolver.openInputStream(uri)?.use { input -> pdfFile.outputStream().use { output -> input.copyTo(output) } }
-
-                if (pdfFile.exists() && pdfFile.length() > 0L) {
-                    val coverDir = File(context.filesDir, "covers").also { it.mkdirs() }
-                    val coverFile = File(coverDir, "$docId.jpg")
-                    br.com.jotdown.util.PdfCoverUtil.generateCover(pdfFile, coverFile)
-                    var cleanTitle = fileName.removeSuffix(".pdf").removeSuffix(".PDF")
-                    var extractedAuthor = ""; var extractedYear = ""
-                    val parts = cleanTitle.split(Regex(" - |_")).map { it.trim() }.filter { it.isNotEmpty() }
-                    if (parts.size >= 2 && !parts[0].any { it.isDigit() }) {
-                        extractedAuthor = parts[0]
-                        if (parts[1].matches(Regex("\\d{4}"))) { extractedYear = parts[1]; if (parts.size > 2) cleanTitle = parts.drop(2).joinToString(" - ") } else { cleanTitle = parts.drop(1).joinToString(" - ") }
-                    }
-                    repository.saveDocument(DocumentEntity(id = docId, fileName = fileName, title = cleanTitle, dateAdded = System.currentTimeMillis(), folderId = _currentFolder.value?.id, pdfFilePath = pdfFile.absolutePath, authorLastName = extractedAuthor, year = extractedYear))
-                }
-            } catch (e: Exception) { Log.e("Jotdown", "Erro: ${e.message}") }
-        }
+        br.com.jotdown.util.PdfImportUtil.importFromUri(
+            context = context,
+            repository = repository,
+            uri = uri,
+            folderId = _currentFolder.value?.id,
+            deduplicate = false
+        )
     }
 
     // 📝 NOVO: Cria um PDF com pautas (estilo caderno) e suporte a templates

@@ -80,8 +80,10 @@ fun JotdownApp(
     ) {
         composable(Screen.Splash.route) {
             SplashScreen(onTimeout = {
-                navController.navigate(Screen.Library.route) {
-                    popUpTo(Screen.Splash.route) { inclusive = true }
+                if (navController.currentDestination?.route == Screen.Splash.route) {
+                    navController.navigate(Screen.Library.route) {
+                        popUpTo(Screen.Splash.route) { inclusive = true }
+                    }
                 }
             })
         }
