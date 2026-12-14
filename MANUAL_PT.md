@@ -172,6 +172,12 @@ No leitor, cada ferramenta aceita **cor personalizada** e **espessura do traço*
 - **Configurações → Leitura e Dicionários → Manter abas em tela cheia**: deixa a barra de abas visível também em tela cheia
 - A versão do F-Droid (FOSS) não tem compras nem abas
 
+### Dividir páginas escaneadas (Pro)
+
+- Para livros escaneados com duas páginas por folha: menu **⋮** do leitor ou do cartão na biblioteca → **Dividir páginas**
+- Ajuste a posição do corte (40–60%), a direção (vertical/horizontal), a rotação, pular capa/contracapa, pular páginas que já são simples e a ordem direita→esquerda; a prévia mostra o corte
+- O resultado é um **novo documento** na mesma pasta, com os mesmos metadados; o original e suas anotações ficam intactos
+
 ---
 
 ## 10. Atalhos e Dicas

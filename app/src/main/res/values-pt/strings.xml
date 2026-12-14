@@ -109,7 +109,7 @@
 
     <!-- Pro unlock -->
     <string name="pro_unlock_title">Pro</string>
-    <string name="pro_unlock_desc">Backup e biblioteca no Google Drive e no OneDrive, mais leitura em várias abas.</string>
+    <string name="pro_unlock_desc">Backup e biblioteca no Google Drive e no OneDrive, leitura em várias abas e divisão de páginas escaneadas.</string>
     <string name="pro_unlock_button">Desbloquear por %1$s</string>
     <string name="pro_unlock_button_loading">Desbloquear</string>
 
@@ -502,4 +502,35 @@
     <string name="about_copy_pix">Copiar chave Pix</string>
     <string name="about_pix_copied">Chave Pix copiada!</string>
     <string name="err_open_external_pdf">Não foi possível abrir o arquivo PDF</string>
+
+    <string name="menu_split_pdf_pages">Dividir páginas</string>
+    <string name="split_pdf_title">Dividir Páginas Escaneadas</string>
+    <string name="split_pdf_preview">Pré-visualização</string>
+    <string name="split_pdf_page_of">Página %1$d de %2$d</string>
+    <string name="split_pdf_prev_page">Página anterior</string>
+    <string name="split_pdf_next_page">Próxima página</string>
+    <string name="split_pdf_cut_position">Posição do corte</string>
+    <string name="split_pdf_reset_ratio">Restaurar para 50%</string>
+    <string name="split_pdf_direction">Direção do corte</string>
+    <string name="split_pdf_direction_vertical">Vertical (Livro)</string>
+    <string name="split_pdf_direction_horizontal">Horizontal</string>
+    <string name="split_pdf_rotation">Rotação (antes de cortar)</string>
+    <string name="split_pdf_rot_0">0°</string>
+    <string name="split_pdf_rot_90">90° Hor.</string>
+    <string name="split_pdf_rot_270">90° Anti</string>
+    <string name="split_pdf_rot_180">180°</string>
+    <string name="split_pdf_skip_first">Não cortar primeira página (Capa)</string>
+    <string name="split_pdf_skip_last">Não cortar última página (Contracapa)</string>
+    <string name="split_pdf_auto_skip">Pular páginas simples (Auto-detectar)</string>
+    <string name="split_pdf_rtl_order">Ordem Direita → Esquerda (Mangá)</string>
+    <string name="split_pdf_skip_cover">Capa — mantida inteira</string>
+    <string name="split_pdf_skip_back_cover">Contracapa — mantida inteira</string>
+    <string name="split_pdf_skip_single">Página simples — mantida inteira</string>
+    <string name="split_pdf_action">Dividir PDF</string>
+    <string name="split_pdf_processing">Processando página %1$d de %2$d…</string>
+    <string name="split_pdf_suffix">Dividido</string>
+    <string name="split_pdf_success">PDF dividido: %1$d → %2$d páginas</string>
+    <string name="split_pdf_err_encrypted">PDF protegido por senha não é suportado.</string>
+    <string name="split_pdf_err_generic">Não foi possível dividir o PDF.</string>
+    <string name="split_pdf_preview_error">Não foi possível gerar a pré-visualização deste PDF.</string>
 </resources>

@@ -59,6 +59,8 @@ fun ReaderTopBar(
     isRecordingAudio: Boolean = false,
     onToggleAudioBar: () -> Unit = {},
     onOpenSplitScreen: () -> Unit = {},
+    onSplitPdfClick: (() -> Unit)? = null,
+    splitPdfLocked: Boolean = false,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
 ) {
     var showOverflow by remember { mutableStateOf(false) }
@@ -261,6 +263,13 @@ fun ReaderTopBar(
                                 leadingIcon = { Icon(Icons.Default.GridView, contentDescription = null) },
                                 onClick = { showOverflow = false; onOpenPageGrid() }
                             )
+                            if (onSplitPdfClick != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_split_pdf_pages)) },
+                                    leadingIcon = { Icon(if (splitPdfLocked) Icons.Default.Lock else Icons.Default.ContentCut, contentDescription = null) },
+                                    onClick = { showOverflow = false; onSplitPdfClick() }
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.readerbar_open_split_screen)) },
                                 leadingIcon = { Icon(Icons.Default.VerticalSplit, contentDescription = null) },

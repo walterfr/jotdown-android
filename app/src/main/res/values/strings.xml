@@ -109,7 +109,7 @@
 
     <!-- Pro unlock -->
     <string name="pro_unlock_title">Pro</string>
-    <string name="pro_unlock_desc">Backup and library sync with Google Drive and OneDrive, plus multi-tab reading.</string>
+    <string name="pro_unlock_desc">Backup and library sync with Google Drive and OneDrive, multi-tab reading and splitting scanned pages.</string>
     <string name="pro_unlock_button">Unlock for %1$s</string>
     <string name="pro_unlock_button_loading">Unlock</string>
 
@@ -502,4 +502,35 @@
     <string name="about_copy_pix">Copy Pix key</string>
     <string name="about_pix_copied">Pix key copied!</string>
     <string name="err_open_external_pdf">Could not open PDF file</string>
+
+    <string name="menu_split_pdf_pages">Split Pages</string>
+    <string name="split_pdf_title">Split Scanned Pages</string>
+    <string name="split_pdf_preview">Preview</string>
+    <string name="split_pdf_page_of">Page %1$d of %2$d</string>
+    <string name="split_pdf_prev_page">Previous page</string>
+    <string name="split_pdf_next_page">Next page</string>
+    <string name="split_pdf_cut_position">Cut position</string>
+    <string name="split_pdf_reset_ratio">Reset to 50%</string>
+    <string name="split_pdf_direction">Split direction</string>
+    <string name="split_pdf_direction_vertical">Vertical (Book)</string>
+    <string name="split_pdf_direction_horizontal">Horizontal</string>
+    <string name="split_pdf_rotation">Rotation (before splitting)</string>
+    <string name="split_pdf_rot_0">0°</string>
+    <string name="split_pdf_rot_90">90° CW</string>
+    <string name="split_pdf_rot_270">90° CCW</string>
+    <string name="split_pdf_rot_180">180°</string>
+    <string name="split_pdf_skip_first">Skip first page (Cover)</string>
+    <string name="split_pdf_skip_last">Skip last page (Back cover)</string>
+    <string name="split_pdf_auto_skip">Auto-skip single pages</string>
+    <string name="split_pdf_rtl_order">Right → Left order (Manga)</string>
+    <string name="split_pdf_skip_cover">Cover — kept whole</string>
+    <string name="split_pdf_skip_back_cover">Back cover — kept whole</string>
+    <string name="split_pdf_skip_single">Single page — kept whole</string>
+    <string name="split_pdf_action">Split PDF</string>
+    <string name="split_pdf_processing">Processing page %1$d of %2$d…</string>
+    <string name="split_pdf_suffix">Split</string>
+    <string name="split_pdf_success">PDF split: %1$d → %2$d pages</string>
+    <string name="split_pdf_err_encrypted">Password-protected PDFs are not supported.</string>
+    <string name="split_pdf_err_generic">Could not split PDF.</string>
+    <string name="split_pdf_preview_error">Could not generate preview for this PDF.</string>
 </resources>

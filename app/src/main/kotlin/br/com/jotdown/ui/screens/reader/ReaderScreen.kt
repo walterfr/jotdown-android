@@ -112,6 +112,7 @@ fun ReaderScreen(
     onBack: () -> Unit,
     onFullscreenChanged: (Boolean) -> Unit = {},
     hasTopTabsBar: Boolean = false,
+    onOpenDocument: (String) -> Unit = {},
 ) {
     val pdfFile         by viewModel.pdfFile.collectAsState()
     val currentPage     by viewModel.currentPage.collectAsState()
@@ -132,6 +133,8 @@ fun ReaderScreen(
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("pdf_prefs", android.content.Context.MODE_PRIVATE) }
     val docId = document?.id ?: ""
+    val billing = (context.applicationContext as br.com.jotdown.JotdownApplication).billingProvider
+    val isPro by billing.isPro.collectAsState()
 
     var penPresets by remember {
         mutableStateOf(PenBoxPresetUtil.parsePresets(prefs.getString("penbox_presets", null)))
@@ -279,6 +282,7 @@ fun ReaderScreen(
     var showPagePaddingDialog by remember { mutableStateOf(false) }
     var showAppearanceDialog by remember { mutableStateOf(false) }
     var showPageGrid by remember { mutableStateOf(false) }
+    var showSplitPdfDialog by remember { mutableStateOf(false) }
     var showInsertPageDialog by remember { mutableStateOf(false) }
     var isInsertingPage by remember { mutableStateOf(false) }
     var pdfReloadVersion by remember { mutableIntStateOf(0) }
@@ -478,6 +482,14 @@ fun ReaderScreen(
                     isRecordingAudio = isRecordingAudio,
                     onToggleAudioBar = { showAudioBar = !showAudioBar },
                     onOpenSplitScreen = { showSplitScreenPicker = true },
+                    // Pro feature: hidden where billing is unavailable (FOSS), locked → purchase sheet otherwise.
+                    onSplitPdfClick = if (billing.isBillingSupported && pdfFile?.name?.endsWith(".pdf", ignoreCase = true) == true) {
+                        {
+                            if (isPro) showSplitPdfDialog = true
+                            else (context as? android.app.Activity)?.let { billing.launchPurchase(it) }
+                        }
+                    } else null,
+                    splitPdfLocked = !isPro,
                     windowInsets = if (hasTopTabsBar) {
                         TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal)
                     } else {
@@ -1774,6 +1786,28 @@ fun ReaderScreen(
                 }
             },
             onDismiss = { showSplitScreenPicker = false }
+        )
+    }
+
+    if (showSplitPdfDialog && isPro && pdfFile != null && document != null) {
+        val currentPdf = pdfFile!!
+        val currentDoc = document!!
+        val app = context.applicationContext as br.com.jotdown.JotdownApplication
+        SplitPdfDialog(
+            documentId = currentDoc.id,
+            documentTitle = currentDoc.title.ifBlank { currentDoc.fileName },
+            pdfFile = currentPdf,
+            repository = app.repository,
+            onDismiss = { showSplitPdfDialog = false },
+            onSplitSuccess = { newDocId, stats ->
+                showSplitPdfDialog = false
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.split_pdf_success, stats.inputPages, stats.outputPages),
+                    Toast.LENGTH_SHORT
+                ).show()
+                onOpenDocument(newDocId)
+            }
         )
     }
 }

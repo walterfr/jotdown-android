@@ -371,6 +371,17 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
         )
     }
 
+    suspend fun resolveDocumentFile(context: Context, docId: String): File? = withContext(Dispatchers.IO) {
+        val doc = repository.getDocumentById(docId) ?: return@withContext null
+        val primary = doc.pdfFilePath.takeIf { it.isNotBlank() }?.let { File(it) }
+        val fallback = File(context.filesDir, "pdfs/${doc.id}.pdf")
+        when {
+            primary != null && primary.exists() -> primary
+            fallback.exists() -> fallback
+            else -> null
+        }
+    }
+
     fun deleteDocument(context: Context, id: String) = viewModelScope.launch {
         val doc = repository.getDocumentById(id)
         doc?.pdfFilePath?.let { File(it).delete() }

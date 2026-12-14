@@ -162,7 +162,11 @@ fun JotdownApp(
                                 viewModel = vm,
                                 onBack = { navController.popBackStack() },
                                 onFullscreenChanged = { isFullscreen = it },
-                                hasTopTabsBar = isTabsBarVisible
+                                hasTopTabsBar = isTabsBarVisible,
+                                onOpenDocument = { newDocId ->
+                                    val allowMultiple = app.billingProvider.isBillingSupported && isPro
+                                    tabsViewModel.openDocument(newDocId, allowMultiple)
+                                }
                             )
                         }
                     }

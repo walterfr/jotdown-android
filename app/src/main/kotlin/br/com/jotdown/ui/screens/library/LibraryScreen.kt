@@ -78,6 +78,8 @@ private const val ABOUT_PIX_KEY =
 @Composable
 fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit, onOpenSettings: () -> Unit = {}) {
     val context = LocalContext.current
+    val billing = (context.applicationContext as br.com.jotdown.JotdownApplication).billingProvider
+    val isPro by billing.isPro.collectAsState()
     val displayDocuments by viewModel.displayDocuments.collectAsState()
     val folders by viewModel.folders.collectAsState()
     val currentFolder by viewModel.currentFolder.collectAsState()
@@ -101,6 +103,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
 
     var showFabMenu by remember { mutableStateOf(false) }
     var showCreateNoteDialog by remember { mutableStateOf(false) }
+    var splitTarget by remember { mutableStateOf<Pair<DocumentSummary, File>?>(null) }
     var noteTitle by remember { mutableStateOf("") }
     var noteTemplate by remember { mutableStateOf("Pautado") }
     var tagToRename by remember { mutableStateOf<String?>(null) }
@@ -484,6 +487,19 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
                                         doc = doc, isDragging = draggingDocId == doc.id, isTarget = targetDocId == doc.id, inFolder = currentFolder != null, currentFilter = currentFilter, context = context,
                                         onCardClick = { if (currentFilter != "Lixo") runIfUnlocked { onOpenDocument(doc.id) } },
                                         onOpenSplitScreen = { runIfUnlocked { MultiReaderActivity.launchAdjacent(context, doc.id) } },
+                                        // Pro feature: hidden where billing is unavailable (FOSS), locked → purchase sheet otherwise.
+                                        splitPdfLocked = !isPro,
+                                        onSplitPdf = if (billing.isBillingSupported && !doc.fileName.endsWith(".txt", true) && !doc.fileName.endsWith(".md", true)) {
+                                            {
+                                                if (!isPro) (context as? android.app.Activity)?.let { billing.launchPurchase(it) }
+                                                else runIfUnlocked {
+                                                    scope.launch {
+                                                        val file = viewModel.resolveDocumentFile(context, doc.id)
+                                                        if (file != null) splitTarget = doc to file
+                                                    }
+                                                }
+                                            }
+                                        } else null,
                                         onToggleLock = {
                                             val activity = context as? FragmentActivity
                                             if (activity != null && BiometricLockUtil.canAuthenticate(context)) {
@@ -672,6 +688,26 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
             }
         )
     }
+
+    splitTarget?.takeIf { isPro }?.let { (doc, file) ->
+        val app = context.applicationContext as br.com.jotdown.JotdownApplication
+        br.com.jotdown.ui.screens.reader.SplitPdfDialog(
+            documentId = doc.id,
+            documentTitle = doc.title.ifBlank { doc.fileName },
+            pdfFile = file,
+            repository = app.repository,
+            onDismiss = { splitTarget = null },
+            onSplitSuccess = { newDocId, stats ->
+                splitTarget = null
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.split_pdf_success, stats.inputPages, stats.outputPages),
+                    Toast.LENGTH_SHORT
+                ).show()
+                onOpenDocument(newDocId)
+            }
+        )
+    }
 }
 
 @Composable
@@ -727,7 +763,7 @@ private fun decodeCoverScaled(file: File, targetWidth: Int = 600): android.graph
 @Composable
 private fun DocumentCoverCard(
     doc: DocumentSummary, isDragging: Boolean, isTarget: Boolean, inFolder: Boolean, currentFilter: String, context: android.content.Context,
-    onCardClick: () -> Unit, onOpenSplitScreen: () -> Unit, onToggleLock: () -> Unit, onRename: () -> Unit, onEditTags: () -> Unit, onDelete: () -> Unit, onRemoveFromFolder: () -> Unit, onMoveToTrash: () -> Unit, onRestore: () -> Unit, onToggleFavorite: () -> Unit, onUpdateReadingStatus: (String) -> Unit,
+    onCardClick: () -> Unit, onOpenSplitScreen: () -> Unit, onSplitPdf: (() -> Unit)? = null, splitPdfLocked: Boolean = false,onToggleLock: () -> Unit, onRename: () -> Unit, onEditTags: () -> Unit, onDelete: () -> Unit, onRemoveFromFolder: () -> Unit, onMoveToTrash: () -> Unit, onRestore: () -> Unit, onToggleFavorite: () -> Unit, onUpdateReadingStatus: (String) -> Unit,
     onGloballyPositioned: (Rect) -> Unit, onDragStart: (Offset) -> Unit, onDrag: (Offset) -> Unit, onDragEnd: () -> Unit
 ) {
     val dateFormat = remember { SimpleDateFormat("dd/MM/yy", Locale.getDefault()) }
@@ -849,6 +885,13 @@ private fun DocumentCoverCard(
                                     leadingIcon = { Icon(Icons.Default.VerticalSplit, contentDescription = null) },
                                     onClick = { expanded = false; onOpenSplitScreen() }
                                 )
+                                if (onSplitPdf != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_split_pdf_pages)) },
+                                        leadingIcon = { Icon(if (splitPdfLocked) Icons.Default.Lock else Icons.Default.ContentCut, contentDescription = null) },
+                                        onClick = { expanded = false; onSplitPdf() }
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(if (doc.isLocked) R.string.menu_unlock_document else R.string.menu_lock_document)) },
                                     leadingIcon = { Icon(if (doc.isLocked) Icons.Default.LockOpen else Icons.Default.Lock, contentDescription = null) },
