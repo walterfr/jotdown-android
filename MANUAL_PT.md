@@ -1,4 +1,4 @@
-# Jotdown v3.4.1 — Manual de Utilização
+# Jotdown v3.5.0 — Manual de Utilização
 
 ## Visão Geral
 
@@ -205,5 +205,5 @@ No leitor, cada ferramenta aceita **cor personalizada** e **espessura do traço*
 ---
 
 ## Versão
-**Jotdown v3.4.1** — Build 50  
+**Jotdown v3.5.0** — Build 51  
 Última atualização: Dezembro 2026

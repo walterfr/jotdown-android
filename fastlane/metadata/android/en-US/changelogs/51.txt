@@ -1,0 +1,3 @@
+v3.5.0:
+• Pro: split scanned two-page spreads into single pages, with a live preview of the cut, adjustable cut position, rotation, right-to-left order, and options to skip the cover and pages that are already single
+• The result is saved as a new document; the original and its annotations stay untouched

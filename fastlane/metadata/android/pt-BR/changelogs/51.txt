@@ -1,0 +1,3 @@
+v3.5.0:
+• Pro: dividir páginas escaneadas (duas páginas por folha) em páginas individuais, com prévia do corte, ajuste da posição, rotação, ordem direita→esquerda e opção de pular capa e páginas já simples
+• O resultado vira um novo documento; o original e suas anotações ficam intactos

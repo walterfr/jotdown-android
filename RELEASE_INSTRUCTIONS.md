@@ -1,8 +1,8 @@
 # Jotdown — Release Instructions
 
 ## Version Info
-- **Current version:** 3.4.1
-- **Build Code:** 50
+- **Current version:** 3.5.0
+- **Build Code:** 51
 - **Last release:** December 2026 (GitHub Releases, Play Console `production`, F-Droid)
 - **AAB Path:** `app/build/outputs/bundle/fullRelease/app-full-release.aab`
 - **APKs Path:** `app/build/outputs/apk/{full,foss}/release/app-*.apk`
@@ -15,7 +15,8 @@ From v3.1.23 onwards, the project adopts [Pride Versioning](https://pridever.org
 - **DEFAULT (Minor):** Bump when making normal, expected, routine feature releases.
 - **SHAME (Patch):** Bump when making hotfixes, emergency bug fixes, or corrections too embarrassing to admit.
 
-## Recent Features (3.2.0 – 3.4.1)
+## Recent Features (3.2.0 – 3.5.0)
+- ✅ **v3.5.0 (Pro):** Divisão de páginas escaneadas (duas páginas por folha) com prévia do corte, rotação, ordem direita→esquerda e pular capa/páginas simples
 - ✅ **v3.4.1:** Abertura direta de PDFs externos no leitor a partir de gerenciadores de arquivos (#15), suporte a múltiplos autores (ABNT/APA/BibTeX) e correções na importação CrossRef/DOI
 - ✅ **v3.3.0:** Exportação de PDF vetorial editável, margens estendidas e seleção nativa de texto com destaque/sublinhado/tachado e destaques de busca
 - ✅ **v3.3.0:** Borracha por traço, laço, gestos 2/3 dedos, botão lateral da caneta, tinta Bézier suave + predição stylus (`input-motionprediction`) e *One-Stroke to Shape*
