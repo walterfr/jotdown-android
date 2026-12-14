@@ -1,0 +1,5 @@
+v3.4.1:
+• Abrir PDFs diretamente no leitor a partir de gerenciadores de arquivos externos (reabre cópia existente sem duplicar)
+• Suporte a múltiplos autores nos metadados e nas citações ABNT, APA 7ª e BibTeX
+• Correção da importação de DOI (CrossRef) para título, periódico, número e ano
+• Resposta mais rápida ao toque simples nas páginas do leitor

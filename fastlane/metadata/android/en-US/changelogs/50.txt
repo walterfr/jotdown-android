@@ -1,0 +1,5 @@
+v3.4.1:
+• Open PDFs directly in the reader when launched from an external file manager (reopens existing copy without duplicating)
+• Multiple authors support in document metadata and ABNT, APA 7th, and BibTeX citations
+• Fixed CrossRef DOI import formatting for titles, journals, issue numbers, and years
+• Faster single-tap response on reader pages
