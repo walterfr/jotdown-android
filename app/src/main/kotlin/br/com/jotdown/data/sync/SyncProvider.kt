@@ -4,9 +4,29 @@ import android.content.Context
 import android.content.Intent
 import java.io.File
 
+enum class BackupPhase {
+    PACKAGING,
+    UPLOADING,
+    DOWNLOADING,
+    RESTORING
+}
+
+data class BackupProgress(
+    val phase: BackupPhase,
+    val progress: Float,
+    val bytesDone: Long = 0L,
+    val bytesTotal: Long = 0L
+)
+
 interface SyncProvider {
     suspend fun backupNow(context: Context): Result<Unit>
     suspend fun restoreNow(context: Context): Result<Unit>
+
+    suspend fun backupNow(context: Context, onProgress: (BackupProgress) -> Unit): Result<Unit> =
+        backupNow(context)
+
+    suspend fun restoreNow(context: Context, onProgress: (BackupProgress) -> Unit): Result<Unit> =
+        restoreNow(context)
 
     fun getSignInIntent(context: Context): Intent?
     suspend fun handleSignInResult(context: Context, intent: Intent?): Result<Unit>

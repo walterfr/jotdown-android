@@ -164,6 +164,10 @@
     <string name="msg_restore_starting">Iniciando restauração…</string>
     <string name="msg_restore_done">Restauração concluída. O aplicativo será reiniciado em instantes…</string>
     <string name="msg_restore_error">Erro ao restaurar: %1$s</string>
+    <string name="backup_phase_packaging">Preparando backup…</string>
+    <string name="backup_phase_uploading">Enviando para a nuvem…</string>
+    <string name="backup_phase_downloading">Baixando backup…</string>
+    <string name="backup_phase_restoring">Restaurando arquivos…</string>
     <string name="msg_drive_auth_error">Erro ao autorizar acesso ao Drive: %1$s</string>
     <string name="msg_drive_search_folder">Buscando pasta \"%1$s\" no Drive…</string>
     <string name="msg_drive_folder_connected">✓ Pasta \"%1$s\" conectada com sucesso!</string>

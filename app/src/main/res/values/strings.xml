@@ -164,6 +164,10 @@
     <string name="msg_restore_starting">Starting restore…</string>
     <string name="msg_restore_done">Restore complete. The app will restart shortly…</string>
     <string name="msg_restore_error">Restore error: %1$s</string>
+    <string name="backup_phase_packaging">Preparing backup…</string>
+    <string name="backup_phase_uploading">Uploading to cloud…</string>
+    <string name="backup_phase_downloading">Downloading backup…</string>
+    <string name="backup_phase_restoring">Restoring files…</string>
     <string name="msg_drive_auth_error">Error authorizing Drive access: %1$s</string>
     <string name="msg_drive_search_folder">Searching for folder \"%1$s\" in Drive…</string>
     <string name="msg_drive_folder_connected">✓ Folder \"%1$s\" connected successfully!</string>

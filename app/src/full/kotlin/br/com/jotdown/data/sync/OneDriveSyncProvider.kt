@@ -21,6 +21,7 @@ import okhttp3.RequestBody
 import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -120,18 +121,29 @@ class OneDriveSyncProvider : SyncProvider {
 
     // ── Backup (app folder: OneDrive/Apps/<app name>/jotdown_backup.zip) ───────
 
-    override suspend fun backupNow(context: Context): Result<Unit> = runCatching {
+    override suspend fun backupNow(context: Context): Result<Unit> = backupNow(context) {}
+
+    override suspend fun backupNow(
+        context: Context,
+        onProgress: (BackupProgress) -> Unit
+    ): Result<Unit> = runCatching {
         val token = accessToken(context)
-        val zip = BackupUtil.createZipBackupFile(context) ?: throw IllegalStateException("zip failed")
+        val zip = BackupUtil.createZipBackupFile(context) { done, total ->
+            val fraction = if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+            onProgress(BackupProgress(BackupPhase.PACKAGING, fraction, done, total))
+        } ?: throw IllegalStateException("zip failed")
         try {
-            withContext(Dispatchers.IO) { upload(token, zip) }
+            withContext(Dispatchers.IO) { upload(token, zip, onProgress) }
         } finally {
-            zip.delete()
+            runCatching { zip.delete() }
         }
     }
 
     /** Resumable upload session: works for any size, unlike the 4 MB simple PUT. */
-    private fun upload(token: String, file: File) {
+    private fun upload(token: String, file: File, onProgress: (BackupProgress) -> Unit) {
+        val total = file.length()
+        onProgress(BackupProgress(BackupPhase.UPLOADING, 0f, 0L, total))
+
         val sessionBody = """{"item":{"@microsoft.graph.conflictBehavior":"replace"}}"""
         val sessionReq = Request.Builder()
             .url("$APPROOT:/$BACKUP_NAME:/createUploadSession")
@@ -143,7 +155,6 @@ class OneDriveSyncProvider : SyncProvider {
             JSONObject(resp.body()!!.string()).getString("uploadUrl")
         }
 
-        val total = file.length()
         val buf = ByteArray(CHUNK)
         RandomAccessFile(file, "r").use { raf ->
             var start = 0L
@@ -160,11 +171,19 @@ class OneDriveSyncProvider : SyncProvider {
                     if (!resp.isSuccessful) throw IllegalStateException("upload HTTP ${resp.code()}")
                 }
                 start += n
+                val fraction = if (total > 0L) (start.toFloat() / total).coerceIn(0f, 1f) else 1f
+                onProgress(BackupProgress(BackupPhase.UPLOADING, fraction, start, total))
             }
         }
+        onProgress(BackupProgress(BackupPhase.UPLOADING, 1f, total, total))
     }
 
-    override suspend fun restoreNow(context: Context): Result<Unit> = runCatching {
+    override suspend fun restoreNow(context: Context): Result<Unit> = restoreNow(context) {}
+
+    override suspend fun restoreNow(
+        context: Context,
+        onProgress: (BackupProgress) -> Unit
+    ): Result<Unit> = runCatching {
         val token = accessToken(context)
         val dest = File(context.cacheDir, "onedrive_restore.zip")
         try {
@@ -178,12 +197,42 @@ class OneDriveSyncProvider : SyncProvider {
                 http.newCall(req).execute().use { resp ->
                     if (resp.code() == 404) throw IllegalStateException("no backup found on OneDrive")
                     if (!resp.isSuccessful) throw IllegalStateException("download HTTP ${resp.code()}")
-                    dest.outputStream().use { out -> resp.body()!!.byteStream().copyTo(out) }
+                    val body = resp.body()!!
+                    val total = body.contentLength().coerceAtLeast(0L)
+                    onProgress(BackupProgress(BackupPhase.DOWNLOADING, 0f, 0L, total))
+                    var downloaded = 0L
+                    var lastReported = 0L
+                    body.byteStream().use { input ->
+                        dest.outputStream().buffered(IO_BUFFER_BYTES).use { out ->
+                            val buffer = ByteArray(IO_BUFFER_BYTES)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                out.write(buffer, 0, read)
+                                downloaded += read
+                                if (downloaded - lastReported >= PROGRESS_STEP_BYTES) {
+                                    val fraction = if (total > 0L) {
+                                        (downloaded.toFloat() / total).coerceIn(0f, 1f)
+                                    } else {
+                                        0f
+                                    }
+                                    onProgress(BackupProgress(BackupPhase.DOWNLOADING, fraction, downloaded, total))
+                                    lastReported = downloaded
+                                }
+                            }
+                        }
+                    }
+                    val resolvedTotal = if (total > 0L) total else downloaded
+                    onProgress(BackupProgress(BackupPhase.DOWNLOADING, 1f, downloaded, resolvedTotal))
                 }
             }
-            if (!BackupUtil.restoreFromZipFile(context, dest)) throw IllegalStateException("invalid backup archive")
+            val restored = BackupUtil.restoreFromZipFile(context, dest) { done, total ->
+                val fraction = if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+                onProgress(BackupProgress(BackupPhase.RESTORING, fraction, done, total))
+            }
+            if (!restored) throw IllegalStateException("invalid backup archive")
         } finally {
-            dest.delete()
+            runCatching { dest.delete() }
         }
     }
 
@@ -286,10 +335,16 @@ class OneDriveSyncProvider : SyncProvider {
         const val APPROOT = "$DRIVE/special/approot"
         val LIBRARY_EXTS = setOf("pdf", "txt", "md")
         const val BACKUP_NAME = "jotdown_backup.zip"
-        const val CHUNK = 320 * 1024 * 32 // 10 MiB; Graph requires multiples of 320 KiB
+        const val CHUNK = 320 * 1024 * 8 // 2.5 MiB; Graph requires multiples of 320 KiB
+        const val IO_BUFFER_BYTES = 64 * 1024
+        const val PROGRESS_STEP_BYTES = 512L * 1024L
 
         val JSON: MediaType = MediaType.parse("application/json")!!
         val OCTET: MediaType = MediaType.parse("application/octet-stream")!!
-        val http = OkHttpClient()
+        val http = OkHttpClient.Builder()
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(120, TimeUnit.SECONDS)
+            .readTimeout(120, TimeUnit.SECONDS)
+            .build()
     }
 }

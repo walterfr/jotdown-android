@@ -9,13 +9,16 @@ import androidx.core.content.FileProvider
 import br.com.jotdown.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.FilterInputStream
 import java.io.InputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -23,35 +26,62 @@ import java.util.zip.ZipOutputStream
 object BackupUtil {
 
     private const val DB_NAME = "jotdown_stable.db"
+    private const val STREAM_BUFFER_BYTES = 64 * 1024
+    private const val PROGRESS_STEP_BYTES = 512L * 1024L
+
+    internal data class ZipSourceEntry(
+        val entryName: String,
+        val file: File,
+        val compress: Boolean
+    )
+
+    internal fun mapBackupEntryTarget(entryName: String): Pair<String, String>? {
+        val normalized = entryName.replace('\\', '/').trimStart('/')
+        return when {
+            normalized.startsWith("db/") -> "db" to normalized.removePrefix("db/")
+            normalized.startsWith("pdfs/") -> "pdfs" to normalized.removePrefix("pdfs/")
+            normalized.startsWith("covers/") -> "covers" to normalized.removePrefix("covers/")
+            normalized.startsWith("audio/") -> "audio" to normalized.removePrefix("audio/")
+            normalized.startsWith("backup/databases/") -> "db" to normalized.removePrefix("backup/databases/")
+            normalized.startsWith("backup/pdfs/") -> "pdfs" to normalized.removePrefix("backup/pdfs/")
+            else -> null
+        }
+    }
 
     /**
      * Generates a backup ZIP file containing Room DB, covers, PDFs, and synced audio recordings.
      */
-    suspend fun createZipBackupFile(context: Context): File? = withContext(Dispatchers.IO) {
+    suspend fun createZipBackupFile(
+        context: Context,
+        onProgress: (Long, Long) -> Unit = { _, _ -> }
+    ): File? = withContext(Dispatchers.IO) {
         val dateFormat = SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.US).format(Date())
         val backupFile = File(context.cacheDir, "Jotdown_Backup_$dateFormat.zip")
         try {
-            ZipOutputStream(FileOutputStream(backupFile)).use { out ->
-                // 1. Room DB + WAL/SHM
-                val dbNames = listOf(DB_NAME, "$DB_NAME-wal", "$DB_NAME-shm")
-                for (dbName in dbNames) {
-                    val file = context.getDatabasePath(dbName)
-                    if (file.exists()) {
-                        out.putNextEntry(ZipEntry("db/${file.name}"))
-                        file.inputStream().use { it.copyTo(out) }
-                        out.closeEntry()
-                    }
+            runCatching {
+                val app = context.applicationContext as? br.com.jotdown.JotdownApplication
+                app?.database?.openHelper?.writableDatabase?.query("PRAGMA wal_checkpoint(TRUNCATE)")?.use {
+                    it.moveToFirst()
                 }
-
-                // 2. Covers
-                addDirectoryToZip(out, File(context.filesDir, "covers"), "covers")
-
-                // 3. PDFs
-                addDirectoryToZip(out, File(context.filesDir, "pdfs"), "pdfs")
-
-                // 4. Synced audio recordings (recursively: audio/<docId>/<file>.m4a)
-                addDirectoryToZip(out, File(context.filesDir, "audio"), "audio")
             }
+
+            val entries = mutableListOf<ZipSourceEntry>()
+
+            // 1. Room DB + WAL/SHM
+            val dbNames = listOf(DB_NAME, "$DB_NAME-wal", "$DB_NAME-shm")
+            for (dbName in dbNames) {
+                val file = context.getDatabasePath(dbName)
+                if (file.exists() && file.isFile) {
+                    entries += ZipSourceEntry("db/${file.name}", file, compress = true)
+                }
+            }
+
+            // 2. Covers, PDFs, and synced audio (already compressed formats -> store without deflate CPU)
+            collectDirectoryEntries(File(context.filesDir, "covers"), "covers", compress = false, entries)
+            collectDirectoryEntries(File(context.filesDir, "pdfs"), "pdfs", compress = false, entries)
+            collectDirectoryEntries(File(context.filesDir, "audio"), "audio", compress = false, entries)
+
+            writeEntriesToZip(backupFile, entries, onProgress)
             backupFile
         } catch (e: Exception) {
             Log.e("BackupUtil", "Erro ao criar ZIP: ${e.message}")
@@ -60,16 +90,54 @@ object BackupUtil {
         }
     }
 
-    private fun addDirectoryToZip(out: ZipOutputStream, dir: File, prefix: String) {
+    internal fun writeEntriesToZip(
+        destFile: File,
+        entries: List<ZipSourceEntry>,
+        onProgress: (Long, Long) -> Unit = { _, _ -> }
+    ) {
+        val totalBytes = entries.sumOf { it.file.length() }
+        onProgress(0L, totalBytes)
+
+        val buffer = ByteArray(STREAM_BUFFER_BYTES)
+        var bytesDone = 0L
+        var lastReported = 0L
+
+        ZipOutputStream(BufferedOutputStream(FileOutputStream(destFile), STREAM_BUFFER_BYTES)).use { out ->
+            for (entry in entries) {
+                // Keep DEFLATED method for single-pass CRC32; level 0 skips compression CPU on binaries.
+                out.setLevel(if (entry.compress) Deflater.BEST_SPEED else Deflater.NO_COMPRESSION)
+                out.putNextEntry(ZipEntry(entry.entryName))
+                entry.file.inputStream().use { input ->
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        out.write(buffer, 0, read)
+                        bytesDone += read
+                        if (bytesDone - lastReported >= PROGRESS_STEP_BYTES) {
+                            onProgress(bytesDone, totalBytes)
+                            lastReported = bytesDone
+                        }
+                    }
+                }
+                out.closeEntry()
+            }
+        }
+        onProgress(totalBytes, totalBytes)
+    }
+
+    private fun collectDirectoryEntries(
+        dir: File,
+        prefix: String,
+        compress: Boolean,
+        outList: MutableList<ZipSourceEntry>
+    ) {
         if (!dir.exists() || !dir.isDirectory) return
         dir.listFiles()?.forEach { child ->
             val entryName = "$prefix/${child.name}"
             if (child.isDirectory) {
-                addDirectoryToZip(out, child, entryName)
+                collectDirectoryEntries(child, entryName, compress, outList)
             } else if (child.isFile) {
-                out.putNextEntry(ZipEntry(entryName))
-                child.inputStream().use { it.copyTo(out) }
-                out.closeEntry()
+                outList += ZipSourceEntry(entryName, child, compress)
             }
         }
     }
@@ -107,11 +175,37 @@ object BackupUtil {
 
     suspend fun getBackupFileForSaving(context: Context): File? = createZipBackupFile(context)
 
-    suspend fun restoreFromZipFile(context: Context, zipFile: File): Boolean = withContext(Dispatchers.IO) {
+    suspend fun restoreFromZipFile(
+        context: Context,
+        zipFile: File,
+        onProgress: (Long, Long) -> Unit = { _, _ -> }
+    ): Boolean = withContext(Dispatchers.IO) {
         if (!zipFile.exists()) return@withContext false
+        val totalBytes = zipFile.length()
+        onProgress(0L, totalBytes)
         try {
-            FileInputStream(zipFile).use { input ->
-                restoreFromStream(context, input)
+            FileInputStream(zipFile).use { raw ->
+                val countingInput = object : FilterInputStream(raw) {
+                    private var readBytes = 0L
+                    private var lastReported = 0L
+
+                    private fun advance(count: Int) {
+                        if (count <= 0) return
+                        readBytes += count
+                        if (readBytes - lastReported >= PROGRESS_STEP_BYTES) {
+                            onProgress(readBytes.coerceAtMost(totalBytes), totalBytes)
+                            lastReported = readBytes
+                        }
+                    }
+
+                    override fun read(): Int = super.read().also { if (it >= 0) advance(1) }
+
+                    override fun read(b: ByteArray, off: Int, len: Int): Int =
+                        super.read(b, off, len).also { if (it > 0) advance(it) }
+                }
+                restoreFromStream(context, countingInput).also { ok ->
+                    if (ok) onProgress(totalBytes, totalBytes)
+                }
             }
         } catch (e: Exception) {
             Log.e("BackupUtil", "Erro ao restaurar ZIP: ${e.message}")
@@ -129,18 +223,17 @@ object BackupUtil {
             ZipInputStream(inputStream).use { zis ->
                 var entry = zis.nextEntry
                 while (entry != null) {
-                    val name = entry.name
-                    val matchedPrefix = stagedSubdirs.keys.firstOrNull { prefix -> name.startsWith("$prefix/") }
-                    if (matchedPrefix != null) {
-                        val relPath = name.removePrefix("$matchedPrefix/")
-                        val stageSubdir = stagedSubdirs.getValue(matchedPrefix)
+                    val mapped = mapBackupEntryTarget(entry.name)
+                    if (mapped != null) {
+                        val (bucket, relPath) = mapped
+                        val stageSubdir = stagedSubdirs.getValue(bucket)
                         val safeTarget = resolveSafeTarget(stageSubdir, relPath)
                         if (safeTarget != null) {
                             if (entry.isDirectory) {
                                 safeTarget.mkdirs()
                             } else {
                                 safeTarget.parentFile?.mkdirs()
-                                safeTarget.outputStream().use { zis.copyTo(it) }
+                                safeTarget.outputStream().use { zis.copyTo(it, STREAM_BUFFER_BYTES) }
                                 restoredAny = true
                             }
                         }
@@ -181,7 +274,7 @@ object BackupUtil {
             } else if (child.isFile) {
                 dest.parentFile?.mkdirs()
                 child.inputStream().use { input ->
-                    dest.outputStream().use { output -> input.copyTo(output) }
+                    dest.outputStream().use { output -> input.copyTo(output, STREAM_BUFFER_BYTES) }
                 }
             }
         }

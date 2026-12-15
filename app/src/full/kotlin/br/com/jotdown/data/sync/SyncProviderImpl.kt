@@ -3,13 +3,17 @@ package br.com.jotdown.data.sync
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import br.com.jotdown.util.BackupUtil
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
-
 import com.google.api.client.googleapis.extensions.android.gms.auth.GoogleAccountCredential
+import com.google.api.client.googleapis.media.MediaHttpUploader
+import com.google.api.client.http.FileContent
+import com.google.api.client.http.HttpRequestInitializer
+import com.google.api.client.http.javanet.NetHttpTransport
 import com.google.api.client.json.gson.GsonFactory
 import com.google.api.services.drive.Drive
 import com.google.api.services.drive.DriveScopes
@@ -85,6 +89,19 @@ class SyncProviderImpl : SyncProvider {
 
     // ── Drive Services ─────────────────────────────────────────────────────────
 
+    private fun buildDrive(credential: GoogleAccountCredential): Drive {
+        val initializer = HttpRequestInitializer { request ->
+            credential.initialize(request)
+            request.connectTimeout = CONNECT_TIMEOUT_MS
+            request.readTimeout = READ_TIMEOUT_MS
+        }
+        return Drive.Builder(
+            NetHttpTransport(),
+            GsonFactory.getDefaultInstance(),
+            initializer
+        ).setApplicationName("Jotdown").build()
+    }
+
     /** Drive service with DRIVE_APPDATA scope — used for backup/restore. */
     private fun getDriveService(context: Context): Drive? {
         val account = GoogleSignIn.getLastSignedInAccount(context) ?: return null
@@ -92,11 +109,7 @@ class SyncProviderImpl : SyncProvider {
             context, listOf(DriveScopes.DRIVE_APPDATA)
         )
         credential.selectedAccount = account.account
-        return Drive.Builder(
-            com.google.api.client.http.javanet.NetHttpTransport(),
-            GsonFactory.getDefaultInstance(),
-            credential
-        ).setApplicationName("Jotdown").build()
+        return buildDrive(credential)
     }
 
     /** Drive service with DRIVE_READONLY scope — used for Drive Library. */
@@ -106,11 +119,7 @@ class SyncProviderImpl : SyncProvider {
             context, listOf(DriveScopes.DRIVE_APPDATA, DriveScopes.DRIVE_READONLY)
         )
         credential.selectedAccount = account.account
-        return Drive.Builder(
-            com.google.api.client.http.javanet.NetHttpTransport(),
-            GsonFactory.getDefaultInstance(),
-            credential
-        ).setApplicationName("Jotdown").build()
+        return buildDrive(credential)
     }
 
     // ── Drive Library Methods ──────────────────────────────────────────────────
@@ -235,109 +244,146 @@ class SyncProviderImpl : SyncProvider {
 
     // ── Backup / Restore ───────────────────────────────────────────────────────
 
-    override suspend fun backupNow(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun backupNow(context: Context): Result<Unit> = backupNow(context) {}
+
+    override suspend fun backupNow(
+        context: Context,
+        onProgress: (BackupProgress) -> Unit
+    ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
+            // Limpa temporários antigos de backups travados anteriormente.
+            runCatching { File(context.cacheDir, "backup").deleteRecursively() }
+            runCatching { File(context.cacheDir, "jotdown_backup.zip").delete() }
+
             val drive = getDriveService(context) ?: throw Exception("Not signed in")
 
-            val backupDir = java.io.File(context.cacheDir, "backup")
-            if (backupDir.exists()) backupDir.deleteRecursively()
-            backupDir.mkdirs()
+            val zipFile = BackupUtil.createZipBackupFile(context) { done, total ->
+                val p = if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+                onProgress(BackupProgress(BackupPhase.PACKAGING, p, done, total))
+            } ?: throw IllegalStateException("Falha ao criar arquivo de backup")
 
-            val dbDir = java.io.File(context.getDatabasePath("jotdown.db").parent)
-            val pdfDir = java.io.File(context.filesDir, "pdfs")
+            try {
+                val totalBytes = zipFile.length()
+                onProgress(BackupProgress(BackupPhase.UPLOADING, 0f, 0L, totalBytes))
 
-            val dbBackupDir = java.io.File(backupDir, "databases")
-            if (!dbBackupDir.exists()) dbBackupDir.mkdirs()
-            dbDir.listFiles()?.forEach { it.copyTo(java.io.File(dbBackupDir, it.name), overwrite = true) }
+                val fileMetadata = com.google.api.services.drive.model.File().apply {
+                    name = "jotdown_backup.zip"
+                    parents = listOf("appDataFolder")
+                }
 
-            val pdfBackupDir = java.io.File(backupDir, "pdfs")
-            if (!pdfBackupDir.exists()) pdfBackupDir.mkdirs()
-            if (pdfDir.exists()) {
-                pdfDir.listFiles()?.forEach { it.copyTo(java.io.File(pdfBackupDir, it.name), overwrite = true) }
+                val fileList = drive.files().list()
+                    .setSpaces("appDataFolder")
+                    .setFields("files(id)")
+                    .setQ("name='jotdown_backup.zip'")
+                    .execute()
+
+                val fileContent = FileContent("application/zip", zipFile)
+
+                val request = if (fileList.files.isNotEmpty()) {
+                    drive.files().update(fileList.files[0].id, null, fileContent)
+                } else {
+                    drive.files().create(fileMetadata, fileContent)
+                }
+
+                request.mediaHttpUploader?.apply {
+                    isDirectUploadEnabled = false
+                    chunkSize = UPLOAD_CHUNK_BYTES
+                    setProgressListener { uploader ->
+                        val uploaded = when (uploader.uploadState) {
+                            MediaHttpUploader.UploadState.MEDIA_COMPLETE -> totalBytes
+                            else -> uploader.numBytesUploaded.coerceIn(0L, totalBytes)
+                        }
+                        val fraction = if (totalBytes > 0L) {
+                            (uploaded.toFloat() / totalBytes).coerceIn(0f, 1f)
+                        } else {
+                            0f
+                        }
+                        onProgress(BackupProgress(BackupPhase.UPLOADING, fraction, uploaded, totalBytes))
+                    }
+                }
+
+                request.execute()
+                onProgress(BackupProgress(BackupPhase.UPLOADING, 1f, totalBytes, totalBytes))
+                Result.success(Unit)
+            } finally {
+                runCatching { zipFile.delete() }
             }
-
-            val zipFile = java.io.File(context.cacheDir, "jotdown_backup.zip")
-            br.com.jotdown.util.ZipUtil.zipDirectory(backupDir, zipFile)
-
-            val fileMetadata = com.google.api.services.drive.model.File().apply {
-                name = "jotdown_backup.zip"
-                parents = listOf("appDataFolder")
-            }
-
-            val fileList = drive.files().list()
-                .setSpaces("appDataFolder")
-                .setQ("name='jotdown_backup.zip'")
-                .execute()
-
-            val fileContent = com.google.api.client.http.FileContent("application/zip", zipFile)
-
-            if (fileList.files.isNotEmpty()) {
-                drive.files().update(fileList.files[0].id, null, fileContent).execute()
-            } else {
-                drive.files().create(fileMetadata, fileContent).execute()
-            }
-
-            backupDir.deleteRecursively()
-            zipFile.delete()
-            Result.success(Unit)
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Backup Drive falhou", e)
             Result.failure(e)
         }
     }
 
-    override suspend fun restoreNow(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun restoreNow(context: Context): Result<Unit> = restoreNow(context) {}
+
+    override suspend fun restoreNow(
+        context: Context,
+        onProgress: (BackupProgress) -> Unit
+    ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val drive = getDriveService(context) ?: throw Exception("Not signed in")
 
             val fileList = drive.files().list()
                 .setSpaces("appDataFolder")
+                .setFields("files(id, size)")
                 .setQ("name='jotdown_backup.zip'")
                 .execute()
 
             if (fileList.files.isEmpty()) throw Exception("No backup found")
 
             val fileId = fileList.files[0].id
-            val zipFile = java.io.File(context.cacheDir, "jotdown_backup_downloaded.zip")
+            val totalBytes = fileList.files[0].getSize() ?: 0L
+            val zipFile = File(context.cacheDir, "jotdown_backup_downloaded.zip")
 
-            val application = context.applicationContext as br.com.jotdown.JotdownApplication
-            application.database.close()
+            try {
+                onProgress(BackupProgress(BackupPhase.DOWNLOADING, 0f, 0L, totalBytes))
 
-            java.io.FileOutputStream(zipFile).use { fos ->
-                drive.files().get(fileId).executeMediaAndDownloadTo(fos)
+                var downloaded = 0L
+                var lastReported = 0L
+                drive.files().get(fileId).executeMediaAsInputStream().use { input ->
+                    zipFile.outputStream().buffered(IO_BUFFER_BYTES).use { out ->
+                        val buffer = ByteArray(IO_BUFFER_BYTES)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            out.write(buffer, 0, read)
+                            downloaded += read
+                            if (downloaded - lastReported >= PROGRESS_STEP_BYTES) {
+                                val fraction = if (totalBytes > 0L) {
+                                    (downloaded.toFloat() / totalBytes).coerceIn(0f, 1f)
+                                } else {
+                                    0f
+                                }
+                                onProgress(BackupProgress(BackupPhase.DOWNLOADING, fraction, downloaded, totalBytes))
+                                lastReported = downloaded
+                            }
+                        }
+                    }
+                }
+                val resolvedTotal = if (totalBytes > 0L) totalBytes else downloaded
+                onProgress(BackupProgress(BackupPhase.DOWNLOADING, 1f, downloaded, resolvedTotal))
+
+                val restored = BackupUtil.restoreFromZipFile(context, zipFile) { done, total ->
+                    val fraction = if (total > 0L) (done.toFloat() / total).coerceIn(0f, 1f) else 0f
+                    onProgress(BackupProgress(BackupPhase.RESTORING, fraction, done, total))
+                }
+                if (!restored) throw IllegalStateException("Invalid backup archive")
+                Result.success(Unit)
+            } finally {
+                runCatching { zipFile.delete() }
             }
-
-            val extractDir = java.io.File(context.cacheDir, "extracted_backup")
-            if (extractDir.exists()) extractDir.deleteRecursively()
-            extractDir.mkdirs()
-
-            br.com.jotdown.util.ZipUtil.unzip(zipFile, extractDir)
-
-            val backupFolder = java.io.File(extractDir, "backup")
-
-            val dbBackupDir = java.io.File(backupFolder, "databases")
-            if (dbBackupDir.exists()) {
-                val dbDir = java.io.File(context.getDatabasePath("jotdown.db").parent)
-                dbBackupDir.listFiles()?.forEach { it.copyTo(java.io.File(dbDir, it.name), overwrite = true) }
-            }
-
-            val pdfBackupDir = java.io.File(backupFolder, "pdfs")
-            if (pdfBackupDir.exists()) {
-                val pdfDir = java.io.File(context.filesDir, "pdfs")
-                if (!pdfDir.exists()) pdfDir.mkdirs()
-                pdfBackupDir.listFiles()?.forEach { it.copyTo(java.io.File(pdfDir, it.name), overwrite = true) }
-            }
-
-            extractDir.deleteRecursively()
-            zipFile.delete()
-            Result.success(Unit)
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Restauração Drive falhou", e)
             Result.failure(e)
         }
     }
 
     private companion object {
         const val TAG = "JotdownSync"
+        const val CONNECT_TIMEOUT_MS = 30_000
+        const val READ_TIMEOUT_MS = 120_000
+        const val UPLOAD_CHUNK_BYTES = 2 * 1024 * 1024
+        const val IO_BUFFER_BYTES = 64 * 1024
+        const val PROGRESS_STEP_BYTES = 512L * 1024L
     }
 }

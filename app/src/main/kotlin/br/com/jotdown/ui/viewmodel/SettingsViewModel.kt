@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import br.com.jotdown.JotdownApplication
 import br.com.jotdown.R
+import br.com.jotdown.data.sync.BackupPhase
+import br.com.jotdown.data.sync.BackupProgress
 import br.com.jotdown.data.sync.CloudFileInfo
 import br.com.jotdown.data.sync.SyncProvider
 import br.com.jotdown.util.BackupUtil
@@ -19,6 +21,7 @@ import kotlinx.coroutines.launch
 
 class SettingsViewModel(private val application: JotdownApplication) : ViewModel() {
     companion object {
+        const val PROVIDER_GOOGLE = "google"
         const val PROVIDER_ONEDRIVE = "onedrive"
     }
 
@@ -99,8 +102,17 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
     private val _isSyncing = MutableStateFlow(false)
     val isSyncing: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
+    private val _backupProgress = MutableStateFlow<BackupProgress?>(null)
+    val backupProgress: StateFlow<BackupProgress?> = _backupProgress.asStateFlow()
+
+    private val _activeSyncTarget = MutableStateFlow<String?>(null)
+    val activeSyncTarget: StateFlow<String?> = _activeSyncTarget.asStateFlow()
+
     private val _syncMessage = MutableStateFlow<String?>(null)
     val syncMessage: StateFlow<String?> = _syncMessage.asStateFlow()
+
+    private val _isSyncError = MutableStateFlow(false)
+    val isSyncError: StateFlow<Boolean> = _isSyncError.asStateFlow()
 
     private val dictionaryRepository = application.dictionaryRepository
 
@@ -152,6 +164,7 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
     }
 
     fun setSyncMessage(message: String) {
+        _isSyncError.value = false
         _syncMessage.value = message
     }
 
@@ -163,8 +176,10 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
         viewModelScope.launch {
             val result = syncProvider.handleSignInResult(application, intent)
             if (result.isSuccess) {
+                _isSyncError.value = false
                 checkSignInStatus()
             } else {
+                _isSyncError.value = true
                 _syncMessage.value = application.getString(R.string.msg_login_error, result.exceptionOrNull()?.message ?: "")
             }
         }
@@ -188,7 +203,10 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
             val result = oneDrive.handleSignInResult(application, intent)
             _oneDriveEmail.value = oneDrive.getSignedInAccountEmail(application)
             if (result.isFailure) {
+                _isSyncError.value = true
                 _syncMessage.value = application.getString(R.string.msg_login_error, result.exceptionOrNull()?.message ?: "")
+            } else {
+                _isSyncError.value = false
             }
         }
     }
@@ -199,40 +217,74 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
         if (_libraryProvider.value == PROVIDER_ONEDRIVE) disconnectDriveFolder()
     }
 
-    fun backupOneDrive() = backupNow(oneDrive)
-    fun restoreOneDrive() = restoreNow(oneDrive)
+    fun backupOneDrive() = backupNow(oneDrive, PROVIDER_ONEDRIVE)
+    fun restoreOneDrive() = restoreNow(oneDrive, PROVIDER_ONEDRIVE)
 
-    fun backupNow(provider: SyncProvider = syncProvider) {
+    fun backupNow(
+        provider: SyncProvider = syncProvider,
+        target: String = PROVIDER_GOOGLE
+    ) {
+        if (_isSyncing.value) return
         viewModelScope.launch {
             _isSyncing.value = true
-            _syncMessage.value = application.getString(R.string.msg_backup_running)
-            val result = provider.backupNow(application)
-            _isSyncing.value = false
-            if (result.isSuccess) {
-                _syncMessage.value = application.getString(R.string.msg_backup_done)
-            } else {
-                _syncMessage.value = application.getString(R.string.msg_backup_error, result.exceptionOrNull()?.message ?: "")
+            _activeSyncTarget.value = target
+            _isSyncError.value = false
+            _syncMessage.value = null
+            _backupProgress.value = BackupProgress(BackupPhase.PACKAGING, 0f)
+            try {
+                val result = provider.backupNow(application) { progress ->
+                    _backupProgress.value = progress
+                }
+                _isSyncError.value = result.isFailure
+                _syncMessage.value = if (result.isSuccess) {
+                    application.getString(R.string.msg_backup_done)
+                } else {
+                    application.getString(R.string.msg_backup_error, result.exceptionOrNull()?.message ?: "")
+                }
+            } finally {
+                _isSyncing.value = false
+                _backupProgress.value = null
+                _activeSyncTarget.value = null
             }
         }
     }
 
-    fun restoreNow(provider: SyncProvider = syncProvider) {
+    fun restoreNow(
+        provider: SyncProvider = syncProvider,
+        target: String = PROVIDER_GOOGLE
+    ) {
+        if (_isSyncing.value) return
         viewModelScope.launch {
             _isSyncing.value = true
-            _syncMessage.value = application.getString(R.string.msg_restore_starting)
-            val result = provider.restoreNow(application)
-            _isSyncing.value = false
-            if (result.isSuccess) {
-                _syncMessage.value = application.getString(R.string.msg_restore_done)
-                kotlinx.coroutines.delay(2000)
+            _activeSyncTarget.value = target
+            _isSyncError.value = false
+            _syncMessage.value = null
+            _backupProgress.value = BackupProgress(BackupPhase.DOWNLOADING, 0f)
+            var succeeded = false
+            try {
+                val result = provider.restoreNow(application) { progress ->
+                    _backupProgress.value = progress
+                }
+                succeeded = result.isSuccess
+                _isSyncError.value = !succeeded
+                _syncMessage.value = if (succeeded) {
+                    application.getString(R.string.msg_restore_done)
+                } else {
+                    application.getString(R.string.msg_restore_error, result.exceptionOrNull()?.message ?: "")
+                }
+            } finally {
+                _isSyncing.value = false
+                _backupProgress.value = null
+                _activeSyncTarget.value = null
+            }
+            if (succeeded) {
+                delay(2000)
                 val intent = application.packageManager.getLaunchIntentForPackage(application.packageName)
                 if (intent != null) {
                     intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
                     application.startActivity(intent)
                 }
                 Runtime.getRuntime().exit(0)
-            } else {
-                _syncMessage.value = application.getString(R.string.msg_restore_error, result.exceptionOrNull()?.message ?: "")
             }
         }
     }
@@ -266,9 +318,11 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
         viewModelScope.launch {
             val result = syncProvider.handleSignInResult(application, intent)
             if (result.isSuccess) {
+                _isSyncError.value = false
                 checkSignInStatus()
                 // Picker will be opened by the launcher callback in SettingsScreen
             } else {
+                _isSyncError.value = true
                 _syncMessage.value = application.getString(R.string.msg_drive_auth_error, result.exceptionOrNull()?.message ?: "")
             }
         }
@@ -276,6 +330,7 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
 
     fun connectDriveFolder(folderName: String) = viewModelScope.launch {
         _driveFolderConnecting.value = true
+        _isSyncError.value = false
         _syncMessage.value = application.getString(R.string.msg_drive_search_folder, folderName)
         val result = syncProvider.findDriveFolderByName(application, folderName)
         result.fold(
@@ -288,12 +343,15 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
                         .apply()
                     _driveFolderName.value = folderName
                     _libraryProvider.value = null
+                    _isSyncError.value = false
                     _syncMessage.value = application.getString(R.string.msg_drive_folder_connected, folderName)
                 } else {
+                    _isSyncError.value = true
                     _syncMessage.value = application.getString(R.string.msg_drive_folder_not_found, folderName)
                 }
             },
             onFailure = { e ->
+                _isSyncError.value = true
                 _syncMessage.value = application.getString(R.string.msg_drive_folder_error, e.message ?: "")
             }
         )

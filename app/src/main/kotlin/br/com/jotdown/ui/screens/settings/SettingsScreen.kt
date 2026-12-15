@@ -28,8 +28,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import br.com.jotdown.R
+import br.com.jotdown.data.sync.BackupPhase
+import br.com.jotdown.data.sync.BackupProgress
 import br.com.jotdown.ui.viewmodel.SettingsViewModel
 import br.com.jotdown.util.WebDavSyncUtil
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,7 +42,10 @@ fun SettingsScreen(
 ) {
     val signedInEmail by viewModel.signedInEmail.collectAsState()
     val isSyncing by viewModel.isSyncing.collectAsState()
+    val backupProgress by viewModel.backupProgress.collectAsState()
+    val activeSyncTarget by viewModel.activeSyncTarget.collectAsState()
     val syncMessage by viewModel.syncMessage.collectAsState()
+    val isSyncError by viewModel.isSyncError.collectAsState()
     val isPro by viewModel.isPro.collectAsState()
     val proPrice by viewModel.proPrice.collectAsState()
     val context = LocalContext.current
@@ -166,13 +172,16 @@ fun SettingsScreen(
                     }
                 }
 
-                if (isSyncing) {
-                    CircularProgressIndicator()
+                if (isSyncing && activeSyncTarget == SettingsViewModel.PROVIDER_GOOGLE) {
+                    BackupProgressBar(progress = backupProgress)
                 }
             }
 
             if (syncMessage != null) {
-                Text(syncMessage ?: "", color = MaterialTheme.colorScheme.primary)
+                Text(
+                    syncMessage ?: "",
+                    color = if (isSyncError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                )
             }
             HorizontalDivider()
 
@@ -278,8 +287,15 @@ fun SettingsScreen(
                         Text(stringResource(R.string.settings_restore))
                     }
                 }
-                if (isSyncing) CircularProgressIndicator()
-                syncMessage?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+                if (isSyncing && activeSyncTarget == SettingsViewModel.PROVIDER_ONEDRIVE) {
+                    BackupProgressBar(progress = backupProgress)
+                }
+                syncMessage?.let {
+                    Text(
+                        it,
+                        color = if (isSyncError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    )
+                }
 
                 // Library folder (one cloud at a time: picking here replaces a Drive folder)
                 if (libraryOnOneDrive && driveFolderName != null) {
@@ -748,4 +764,59 @@ private fun CollapsibleSection(
             footer()
         }
     }
+}
+
+@Composable
+private fun BackupProgressBar(progress: BackupProgress?) {
+    val phaseRes = when (progress?.phase) {
+        BackupPhase.PACKAGING, null -> R.string.backup_phase_packaging
+        BackupPhase.UPLOADING -> R.string.backup_phase_uploading
+        BackupPhase.DOWNLOADING -> R.string.backup_phase_downloading
+        BackupPhase.RESTORING -> R.string.backup_phase_restoring
+    }
+    val pct = ((progress?.progress ?: 0f).coerceIn(0f, 1f) * 100f).toInt()
+    val statusRight = when {
+        progress != null && progress.bytesTotal > 0L ->
+            "$pct% (${formatMb(progress.bytesDone)} / ${formatMb(progress.bytesTotal)})"
+        progress != null && progress.progress > 0f -> "$pct%"
+        else -> null
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(phaseRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (statusRight != null) {
+                Text(
+                    text = statusRight,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+        if (progress != null && (progress.bytesTotal > 0L || progress.progress > 0f)) {
+            LinearProgressIndicator(
+                progress = { progress.progress.coerceIn(0f, 1f) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+private fun formatMb(bytes: Long): String {
+    val mb = bytes / (1024.0 * 1024.0)
+    return String.format(Locale.getDefault(), "%.1f MB", mb)
 }
