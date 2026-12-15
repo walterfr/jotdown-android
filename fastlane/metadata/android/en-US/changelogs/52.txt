@@ -1,0 +1,5 @@
+v3.5.1:
+• Split Pages: individual per-page cut position adjustment and low-memory processing to prevent crashes on large books
+• Added "To Read" status badge on library cards
+• Added "Empty trash" button with confirmation dialog
+• Fixed persistence of last reading page and home library sort order

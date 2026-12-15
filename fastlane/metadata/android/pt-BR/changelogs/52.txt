@@ -1,0 +1,5 @@
+v3.5.1:
+• Dividir páginas: ajuste de corte individual por página e processamento com baixo uso de memória para livros longos
+• Nova tag "Para Ler" nos cards da biblioteca
+• Botão "Esvaziar lixeira" com confirmação
+• Correção da persistência da última página lida e da ordenação na tela inicial
