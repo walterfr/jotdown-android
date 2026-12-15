@@ -47,11 +47,20 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _sortOrder = MutableStateFlow("Recentes") // "Recentes", "A-Z", "Z-A", "Fichamentos", "Favoritos"
+    private val validSortOrders = setOf("Recentes", "A-Z", "Z-A", "Fichamentos", "Favoritos")
+    private val libraryPrefs = application.getSharedPreferences("library_prefs", Context.MODE_PRIVATE)
+
+    private val _sortOrder = MutableStateFlow(
+        libraryPrefs.getString("sort_order", "Recentes")?.takeIf { it in validSortOrders } ?: "Recentes"
+    )
     val sortOrder: StateFlow<String> = _sortOrder.asStateFlow()
 
     fun setSearchQuery(query: String) { _searchQuery.value = query }
-    fun setSortOrder(order: String) { _sortOrder.value = order }
+    fun setSortOrder(order: String) {
+        val safeOrder = if (order in validSortOrders) order else "Recentes"
+        _sortOrder.value = safeOrder
+        libraryPrefs.edit().putString("sort_order", safeOrder).apply()
+    }
 
     fun setFilter(filter: String) {
         _currentFilter.value = filter
@@ -383,18 +392,29 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
     }
 
     fun deleteDocument(context: Context, id: String) = viewModelScope.launch {
+        withContext(Dispatchers.IO) {
+            deleteDocumentResources(context, id)
+        }
+    }
+
+    fun emptyTrash(context: Context) = viewModelScope.launch {
+        withContext(Dispatchers.IO) {
+            val trashed = repository.getTrashedDocumentSummaries().first()
+            trashed.forEach { doc ->
+                deleteDocumentResources(context, doc.id)
+            }
+        }
+    }
+
+    private suspend fun deleteDocumentResources(context: Context, id: String) {
         val doc = repository.getDocumentById(id)
         doc?.pdfFilePath?.let { File(it).delete() }
 
-        // Delete synced audio recordings for this document
-        withContext(Dispatchers.IO) {
-            repository.getAudioRecordingsListForDocument(id).forEach { rec ->
-                runCatching { File(rec.filePath).delete() }
-            }
-            runCatching { File(context.filesDir, "audio/$id").deleteRecursively() }
+        repository.getAudioRecordingsListForDocument(id).forEach { rec ->
+            runCatching { File(rec.filePath).delete() }
         }
+        runCatching { File(context.filesDir, "audio/$id").deleteRecursively() }
 
-        // Fallback for backups restored from different devices/ROMs where the absolute path might have changed
         val fallbackPdfFile = File(context.filesDir, "pdfs/$id.pdf")
         if (fallbackPdfFile.exists()) fallbackPdfFile.delete()
         val fallbackTxtFile = File(context.filesDir, "docs/$id.txt")
@@ -404,6 +424,13 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
 
         val coverFile = File(context.filesDir, "covers/$id.jpg")
         if (coverFile.exists()) coverFile.delete()
+
+        context.getSharedPreferences("pdf_prefs", Context.MODE_PRIVATE).edit()
+            .remove("last_$id")
+            .remove("scroll_offset_$id")
+            .remove("page_offset_$id")
+            .apply()
+
         repository.deleteDocument(id)
     }
 

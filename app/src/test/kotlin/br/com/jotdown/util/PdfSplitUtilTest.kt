@@ -292,4 +292,65 @@ class PdfSplitUtilTest {
             assertBoxClose(outDoc.getPage(0).cropBox, PdfBoxRect(0f, 0f, 800f, 600f), "cover")
         }
     }
+
+    @Test
+    fun perPageSplitRatio_overridesOnlySelectedPages() {
+        val inputFile = createTestPdf(
+            listOf(
+                PdfBoxRect(0f, 0f, 1000f, 500f) to 0,
+                PdfBoxRect(0f, 0f, 1000f, 500f) to 0,
+                PdfBoxRect(0f, 0f, 1000f, 500f) to 0
+            )
+        )
+        val outFile = File(tempFolder.root, "per_page_ratio.pdf")
+        val stats = PdfSplitUtil.splitPdfFile(
+            inputFile = inputFile,
+            outputFile = outFile,
+            options = SplitOptions(
+                splitDirection = SplitDirection.VERTICAL,
+                skipFirstPage = false,
+                splitRatio = 0.50f,
+                pageSplitRatios = mapOf(1 to 0.42f)
+            )
+        )
+        assertEquals(SplitStats(inputPages = 3, outputPages = 6, skippedPages = 0), stats)
+        PDDocument.load(outFile).use { doc ->
+            assertEquals(6, doc.numberOfPages)
+            assertBoxClose(doc.getPage(0).cropBox, PdfBoxRect(0f, 0f, 500f, 500f), "p0 left")
+            assertBoxClose(doc.getPage(1).cropBox, PdfBoxRect(500f, 0f, 500f, 500f), "p0 right")
+            assertBoxClose(doc.getPage(2).cropBox, PdfBoxRect(0f, 0f, 420f, 500f), "p1 custom left")
+            assertBoxClose(doc.getPage(3).cropBox, PdfBoxRect(420f, 0f, 580f, 500f), "p1 custom right")
+            assertBoxClose(doc.getPage(4).cropBox, PdfBoxRect(0f, 0f, 500f, 500f), "p2 left")
+            assertBoxClose(doc.getPage(5).cropBox, PdfBoxRect(500f, 0f, 500f, 500f), "p2 right")
+        }
+    }
+
+    @Test
+    fun largeDocumentSplit_120PagesInPlaceWithoutCorruption() {
+        val specs = (0 until 120).map { idx ->
+            val w = 800f + (idx % 5) * 10f
+            PdfBoxRect(0f, 0f, w, 600f) to 0
+        }
+        val inputFile = createTestPdf(specs)
+        val outFile = File(tempFolder.root, "large_120_out.pdf")
+        val stats = PdfSplitUtil.splitPdfFile(
+            inputFile = inputFile,
+            outputFile = outFile,
+            options = SplitOptions(
+                splitDirection = SplitDirection.VERTICAL,
+                skipFirstPage = false,
+                splitRatio = 0.5f
+            ),
+            cacheDir = tempFolder.root
+        )
+        assertEquals(SplitStats(inputPages = 120, outputPages = 240, skippedPages = 0), stats)
+        PDDocument.load(outFile).use { doc ->
+            assertEquals(240, doc.numberOfPages)
+            for (idx in 0 until 120) {
+                val halfW = (800f + (idx % 5) * 10f) / 2f
+                assertBoxClose(doc.getPage(idx * 2).cropBox, PdfBoxRect(0f, 0f, halfW, 600f), "p$idx left")
+                assertBoxClose(doc.getPage(idx * 2 + 1).cropBox, PdfBoxRect(halfW, 0f, halfW, 600f), "p$idx right")
+            }
+        }
+    }
 }

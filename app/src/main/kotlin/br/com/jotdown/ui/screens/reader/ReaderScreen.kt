@@ -132,7 +132,7 @@ fun ReaderScreen(
 
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("pdf_prefs", android.content.Context.MODE_PRIVATE) }
-    val docId = document?.id ?: ""
+    val docId = viewModel.documentId
     val billing = (context.applicationContext as br.com.jotdown.JotdownApplication).billingProvider
     val isPro by billing.isPro.collectAsState()
 
@@ -271,7 +271,8 @@ fun ReaderScreen(
         }
     }
 
-    val initialScrollOffset = prefs.getInt("scroll_offset_$docId", 0)
+    val savedInitialPage = remember(docId) { prefs.getInt("last_$docId", 1).coerceAtLeast(1) }
+    val initialScrollOffset = remember(docId) { prefs.getInt("scroll_offset_$docId", 0).coerceAtLeast(0) }
 
     var numPages        by remember { mutableIntStateOf(0) }
     var showSidebar     by remember { mutableStateOf(false) }
@@ -402,18 +403,24 @@ fun ReaderScreen(
     }
 
     var hasRestoredInitialPage by remember(docId) { mutableStateOf(false) }
+    var hasRecordedAccess by remember(docId) { mutableStateOf(false) }
     LaunchedEffect(numPages, docId) {
         if (!hasRestoredInitialPage && numPages > 0 && docId.isNotBlank()) {
+            val targetPage = savedInitialPage.coerceIn(1, numPages)
+            viewModel.setCurrentPage(targetPage)
             hasRestoredInitialPage = true
-            val last = prefs.getInt("last_$docId", 1).coerceIn(1, numPages)
-            if (last > 1) { scrollToPage = last }
-            
+        }
+    }
+    LaunchedEffect(document?.id) {
+        val doc = document
+        if (!hasRecordedAccess && doc != null) {
+            hasRecordedAccess = true
             // Registra a data de acesso atual (B8)
             viewModel.saveMetadata(
-                document?.docType ?: "livro", document?.authorLastName ?: "", document?.authorFirstName ?: "", 
-                document?.title ?: "", document?.subtitle ?: "", document?.edition ?: "", document?.city ?: "", 
-                document?.publisher ?: "", document?.year ?: "", document?.journal ?: "", document?.volume ?: "", 
-                document?.pages ?: "", document?.url ?: "", accessDate = System.currentTimeMillis().toString()
+                doc.docType, doc.authorLastName, doc.authorFirstName,
+                doc.title, doc.subtitle, doc.edition, doc.city,
+                doc.publisher, doc.year, doc.journal, doc.volume,
+                doc.pages, doc.url, accessDate = System.currentTimeMillis().toString()
             )
         }
     }
@@ -564,6 +571,7 @@ fun ReaderScreen(
                     pdfFile         = file,
                     numPages        = numPages,
                     currentPage     = currentPage,
+                    initialPage     = savedInitialPage.coerceIn(1, numPages),
                     activeTool      = activeTool,
                     strokeColor     = strokeColor,
                     annotations     = annotations,
@@ -606,7 +614,19 @@ fun ReaderScreen(
                         seekAndPlayAudio(audioId, timestampMs)
                     },
                     onDoubleTapDeselect = { viewModel.setActiveTool(Tool.NONE) },
-                    onScrollDone    = { scrollToPage = 0 },
+                    onScrollDone    = {
+                        val jumpedPage = scrollToPage
+                        scrollToPage = 0
+                        if (jumpedPage in 1..numPages) {
+                            viewModel.setCurrentPage(jumpedPage)
+                            if (docId.isNotBlank()) {
+                                prefs.edit()
+                                    .putInt("last_$docId", jumpedPage)
+                                    .putInt("scroll_offset_$docId", 0)
+                                    .apply()
+                            }
+                        }
+                    },
                     onOcrSuccess    = { page, text, rectsJson ->
                         textToEdit = text
                         pendingOcrRectsJson = rectsJson
@@ -619,12 +639,14 @@ fun ReaderScreen(
                     onTapHighlight = { hl -> editingHighlight = hl },
                     onDictionaryRequest = { _, text -> viewModel.captureForDictionary(text) },
                     onScrollChange  = { page, offset ->
-                        viewModel.setCurrentPage(page)
-                        if (docId.isNotBlank()) {
-                            prefs.edit()
-                                .putInt("last_$docId", page)
-                                .putInt("scroll_offset_$docId", offset)
-                                .apply()
+                        if (hasRestoredInitialPage && scrollToPage == 0) {
+                            viewModel.setCurrentPage(page)
+                            if (docId.isNotBlank()) {
+                                prefs.edit()
+                                    .putInt("last_$docId", page)
+                                    .putInt("scroll_offset_$docId", offset)
+                                    .apply()
+                            }
                         }
                     },
                     onAddAnnotation = { page, x, y ->
@@ -1987,7 +2009,7 @@ fun BookmarkItem(bookmark: br.com.jotdown.util.PdfBookmark, depth: Int, onPageSe
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PdfViewer(
-    pdfFile: File, numPages: Int, currentPage: Int, activeTool: Tool, strokeColor: Int,
+    pdfFile: File, numPages: Int, currentPage: Int, initialPage: Int = 1, activeTool: Tool, strokeColor: Int,
     annotations: List<AnnotationEntity>, highlights: List<HighlightEntity>, drawings: List<DrawingEntity>,
     scrollToPage: Int, undoTrigger: Long, redoTrigger: Long, targetUndoPage: Int, strokeWidthMultiplier: Float,
     pdfRenderer: PdfRenderer?, renderMutex: Mutex,
@@ -2103,8 +2125,11 @@ fun PdfViewer(
             }
     ) {
         if (readingMode == ReadingThemeSpec.MODE_HORIZONTAL) {
+            val startPage = (if (currentPage > 1) currentPage else initialPage)
+                .minus(1)
+                .coerceIn(0, (numPages - 1).coerceAtLeast(0))
             val pagerState = rememberPagerState(
-                initialPage = (currentPage - 1).coerceIn(0, (numPages - 1).coerceAtLeast(0)),
+                initialPage = startPage,
                 pageCount = { numPages }
             )
 
@@ -2187,9 +2212,13 @@ fun PdfViewer(
             }
         } else {
             // Inicia o LazyList com a página e a exata altura da rolagem do último acesso
+            val startPage = (if (currentPage > 1) currentPage else initialPage)
+                .minus(1)
+                .coerceIn(0, (numPages - 1).coerceAtLeast(0))
+            val startOffset = if (currentPage <= 1 || currentPage == initialPage) initialScrollOffset else 0
             val listState = rememberLazyListState(
-                initialFirstVisibleItemIndex = (currentPage - 1).coerceAtLeast(0),
-                initialFirstVisibleItemScrollOffset = initialScrollOffset
+                initialFirstVisibleItemIndex = startPage,
+                initialFirstVisibleItemScrollOffset = startOffset
             )
 
             LaunchedEffect(scrollToPage, numPages) {

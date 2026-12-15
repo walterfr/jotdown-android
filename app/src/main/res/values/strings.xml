@@ -533,4 +533,13 @@
     <string name="split_pdf_err_encrypted">Password-protected PDFs are not supported.</string>
     <string name="split_pdf_err_generic">Could not split PDF.</string>
     <string name="split_pdf_preview_error">Could not generate preview for this PDF.</string>
+    <string name="split_pdf_scope_all">All pages</string>
+    <string name="split_pdf_scope_current">Page %1$d only</string>
+    <string name="split_pdf_use_default">Use default</string>
+    <string name="split_pdf_custom_pages_count">Custom cuts: %1$d page(s)</string>
+    <string name="split_pdf_clear_custom">Clear</string>
+    <string name="trash_empty_action">Empty trash</string>
+    <string name="dlg_empty_trash_title">Empty Trash</string>
+    <string name="dlg_empty_trash_msg">Permanently delete %1$d document(s) in Trash? This action cannot be undone.</string>
+    <string name="trash_emptied_toast">Trash emptied</string>
 </resources>

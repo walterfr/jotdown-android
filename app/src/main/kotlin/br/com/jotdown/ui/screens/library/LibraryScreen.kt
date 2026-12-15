@@ -104,6 +104,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
     var showFabMenu by remember { mutableStateOf(false) }
     var showCreateNoteDialog by remember { mutableStateOf(false) }
     var splitTarget by remember { mutableStateOf<Pair<DocumentSummary, File>?>(null) }
+    var showEmptyTrashDialog by remember { mutableStateOf(false) }
     var noteTitle by remember { mutableStateOf("") }
     var noteTemplate by remember { mutableStateOf("Pautado") }
     var tagToRename by remember { mutableStateOf<String?>(null) }
@@ -436,6 +437,21 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
                 }
                 
                 Spacer(Modifier.height(16.dp))
+                if (currentFilter == "Lixo" && displayDocuments.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        OutlinedButton(
+                            onClick = { showEmptyTrashDialog = true },
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            Icon(Icons.Default.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(stringResource(R.string.trash_empty_action), fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
                 val showFolders = currentFolder == null && currentFilter == "Tudo" && (currentTab == "Tudo" || currentTab == "Pasta")
 
                 if (currentTab == "Drive") {
@@ -689,6 +705,28 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
         )
     }
 
+    if (showEmptyTrashDialog) {
+        AlertDialog(
+            onDismissRequest = { showEmptyTrashDialog = false },
+            title = { Text(stringResource(R.string.dlg_empty_trash_title)) },
+            text = { Text(stringResource(R.string.dlg_empty_trash_msg, displayDocuments.size)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.emptyTrash(context)
+                    showEmptyTrashDialog = false
+                    Toast.makeText(context, context.getString(R.string.trash_emptied_toast), Toast.LENGTH_SHORT).show()
+                }) {
+                    Text(stringResource(R.string.trash_empty_action), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEmptyTrashDialog = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            }
+        )
+    }
+
     splitTarget?.takeIf { isPro }?.let { (doc, file) ->
         val app = context.applicationContext as br.com.jotdown.JotdownApplication
         br.com.jotdown.ui.screens.reader.SplitPdfDialog(
@@ -847,29 +885,25 @@ private fun DocumentCoverCard(
                     
                     IconButton(onClick = onToggleFavorite, modifier = Modifier.align(Alignment.TopStart).padding(4.dp)) { Icon(if (doc.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = stringResource(R.string.lib_favorite), tint = if (doc.isFavorite) Color.Red else Color.DarkGray) }
 
-                    // Status indicator (only if not TO_READ)
-                    if (doc.readingStatus != "TO_READ") {
-                        Box(
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp).background(
-                                when (doc.readingStatus) {
-                                    "READING" -> Color(0xFFF59E0B)
-                                    "READ" -> Color(0xFF059669)
-                                    else -> Color.Transparent
-                                },
-                                RoundedCornerShape(4.dp)
-                            ).padding(horizontal = 6.dp, vertical = 3.dp)
-                        ) {
-                            Text(
-                                when (doc.readingStatus) {
-                                    "READING" -> stringResource(R.string.status_reading)
-                                    "READ" -> stringResource(R.string.status_read)
-                                    else -> ""
-                                },
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
+                    // Reading status badge
+                    val statusBadge = when (doc.readingStatus) {
+                        "READING" -> Color(0xFFF59E0B) to stringResource(R.string.status_reading)
+                        "READ" -> Color(0xFF059669) to stringResource(R.string.status_read)
+                        else -> Indigo600 to stringResource(R.string.status_to_read)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(8.dp)
+                            .background(statusBadge.first, RoundedCornerShape(4.dp))
+                            .padding(horizontal = 6.dp, vertical = 3.dp)
+                    ) {
+                        Text(
+                            text = statusBadge.second,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
                     }
 
                     Box(modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {

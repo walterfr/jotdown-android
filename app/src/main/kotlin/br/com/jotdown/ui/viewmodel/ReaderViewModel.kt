@@ -31,7 +31,7 @@ enum class MetadataImportStatus { SEARCHING, SUCCESS, NOT_FOUND }
 
 class ReaderViewModel(
     private val repository: DocumentRepository,
-    private val documentId: String,
+    val documentId: String,
     private val dictionaryRepository: DictionaryRepository
 ) : ViewModel() {
 

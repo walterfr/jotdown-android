@@ -73,6 +73,8 @@ fun SplitPdfDialog(
     var splitDirection by remember { mutableStateOf(SplitDirection.VERTICAL) }
     var rotationAngle by remember { mutableIntStateOf(0) }
     var splitRatio by remember { mutableFloatStateOf(0.5f) }
+    var pageSplitRatios by remember { mutableStateOf<Map<Int, Float>>(emptyMap()) }
+    var adjustCurrentPageOnly by remember { mutableStateOf(false) }
     var skipFirstPage by remember { mutableStateOf(true) }
     var skipLastPage by remember { mutableStateOf(false) }
     var autoSkipSingle by remember { mutableStateOf(false) }
@@ -82,12 +84,16 @@ fun SplitPdfDialog(
     var currentPageIndex by remember { mutableIntStateOf(0) }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var previewError by remember { mutableStateOf(false) }
+    var previewReloadKey by remember { mutableIntStateOf(0) }
 
     var isProcessing by remember { mutableStateOf(false) }
     var progressFraction by remember { mutableFloatStateOf(0f) }
     var progressProcessed by remember { mutableIntStateOf(0) }
     var progressTotal by remember { mutableIntStateOf(0) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val activeRatio = pageSplitRatios[currentPageIndex] ?: splitRatio
+    val hasCurrentPageOverride = pageSplitRatios.containsKey(currentPageIndex)
 
     val rendererMutex = remember { Mutex() }
     var pfdState by remember { mutableStateOf<ParcelFileDescriptor?>(null) }
@@ -102,17 +108,25 @@ fun SplitPdfDialog(
         }
     }
 
-    LaunchedEffect(pdfFile) {
+    LaunchedEffect(pdfFile, previewReloadKey) {
         withContext(Dispatchers.IO) {
             try {
                 val pfd = ParcelFileDescriptor.open(pdfFile, ParcelFileDescriptor.MODE_READ_ONLY)
                 val renderer = PdfRenderer(pfd)
-                pfdState = pfd
-                rendererState = renderer
+                rendererMutex.withLock {
+                    runCatching { rendererState?.close() }
+                    runCatching { pfdState?.close() }
+                    pfdState = pfd
+                    rendererState = renderer
+                }
                 val count = renderer.pageCount
                 withContext(Dispatchers.Main) {
                     pageCount = count
-                    currentPageIndex = if (skipFirstPage && count >= 2) 1 else 0
+                    if (previewReloadKey == 0) {
+                        currentPageIndex = if (skipFirstPage && count >= 2) 1 else 0
+                    } else {
+                        currentPageIndex = currentPageIndex.coerceIn(0, (count - 1).coerceAtLeast(0))
+                    }
                     previewError = count <= 0
                 }
             } catch (_: Exception) {
@@ -131,14 +145,14 @@ fun SplitPdfDialog(
             rendererMutex.withLock {
                 try {
                     renderer.openPage(currentPageIndex).use { page ->
-                        val maxSide = 720f
+                        val maxSide = 600f
                         val scale = minOf(
                             maxSide / page.width.coerceAtLeast(1),
                             maxSide / page.height.coerceAtLeast(1)
-                        ).coerceIn(0.4f, 2.5f)
+                        ).coerceIn(0.35f, 2.0f)
                         val w = (page.width * scale).roundToInt().coerceAtLeast(1)
                         val h = (page.height * scale).roundToInt().coerceAtLeast(1)
-                        val baseBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                        val baseBmp = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565)
                         AndroidCanvas(baseBmp).drawColor(AndroidColor.WHITE)
                         page.render(baseBmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
 
@@ -349,7 +363,7 @@ fun SplitPdfDialog(
                                             }
                                         }
                                     } else {
-                                        val ratio = splitRatio.coerceIn(0.4f, 0.6f)
+                                        val ratio = activeRatio.coerceIn(0.4f, 0.6f)
                                         Canvas(modifier = Modifier.fillMaxSize()) {
                                             val dash = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f)
                                             if (splitDirection == SplitDirection.VERTICAL) {
@@ -400,35 +414,100 @@ fun SplitPdfDialog(
                         }
                     }
 
-                    // Cut Ratio Slider (40% - 60%)
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    // Cut Ratio Slider (40% - 60%) — global or individual page override
+                    val sliderRatio = if (adjustCurrentPageOnly) activeRatio else splitRatio
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                text = "${stringResource(R.string.split_pdf_cut_position)}: ${(splitRatio * 100).roundToInt()}%",
+                                text = "${stringResource(R.string.split_pdf_cut_position)}: ${(sliderRatio * 100).roundToInt()}%",
                                 style = MaterialTheme.typography.labelLarge
                             )
-                            TextButton(
-                                onClick = { splitRatio = 0.5f },
-                                enabled = !isProcessing && kotlin.math.abs(splitRatio - 0.5f) > 0.005f,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                modifier = Modifier.height(28.dp)
+                            if (adjustCurrentPageOnly && hasCurrentPageOverride) {
+                                TextButton(
+                                    onClick = { pageSplitRatios = pageSplitRatios - currentPageIndex },
+                                    enabled = !isProcessing,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.height(28.dp)
+                                ) {
+                                    Text(stringResource(R.string.split_pdf_use_default), fontSize = 12.sp)
+                                }
+                            } else if (!adjustCurrentPageOnly) {
+                                TextButton(
+                                    onClick = { splitRatio = 0.5f },
+                                    enabled = !isProcessing && kotlin.math.abs(splitRatio - 0.5f) > 0.005f,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                    modifier = Modifier.height(28.dp)
+                                ) {
+                                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("50%", fontSize = 12.sp)
+                                }
+                            }
+                        }
+                        if (pageCount > 0) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("50%", fontSize = 12.sp)
+                                FilterChip(
+                                    selected = !adjustCurrentPageOnly,
+                                    onClick = { if (!isProcessing) adjustCurrentPageOnly = false },
+                                    label = { Text(stringResource(R.string.split_pdf_scope_all), fontSize = 12.sp, maxLines = 1) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                FilterChip(
+                                    selected = adjustCurrentPageOnly,
+                                    onClick = { if (!isProcessing) adjustCurrentPageOnly = true },
+                                    label = {
+                                        Text(
+                                            stringResource(R.string.split_pdf_scope_current, currentPageIndex + 1),
+                                            fontSize = 12.sp,
+                                            maxLines = 1
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
                         }
                         Slider(
-                            value = splitRatio,
-                            onValueChange = { splitRatio = (it * 100f).roundToInt() / 100f },
+                            value = sliderRatio,
+                            onValueChange = { raw ->
+                                val rounded = (raw * 100f).roundToInt() / 100f
+                                if (adjustCurrentPageOnly) {
+                                    pageSplitRatios = pageSplitRatios + (currentPageIndex to rounded)
+                                } else {
+                                    splitRatio = rounded
+                                }
+                            },
                             valueRange = 0.40f..0.60f,
                             steps = 19,
                             enabled = !isProcessing
                         )
+                        if (pageSplitRatios.isNotEmpty()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.split_pdf_custom_pages_count, pageSplitRatios.size),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Indigo600
+                                )
+                                TextButton(
+                                    onClick = { pageSplitRatios = emptyMap() },
+                                    enabled = !isProcessing,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(26.dp)
+                                ) {
+                                    Text(stringResource(R.string.split_pdf_clear_custom), fontSize = 12.sp)
+                                }
+                            }
+                        }
                     }
 
                     // Split Direction
@@ -558,9 +637,19 @@ fun SplitPdfDialog(
                                 skipLastPage = skipLastPage,
                                 autoSkipSingle = autoSkipSingle,
                                 rtlOrder = rtlOrder,
-                                splitRatio = splitRatio
+                                splitRatio = splitRatio,
+                                pageSplitRatios = pageSplitRatios
                             )
                             scope.launch {
+                                previewBitmap = null
+                                withContext(Dispatchers.IO) {
+                                    rendererMutex.withLock {
+                                        runCatching { rendererState?.close() }
+                                        runCatching { pfdState?.close() }
+                                        rendererState = null
+                                        pfdState = null
+                                    }
+                                }
                                 val result = PdfSplitUtil.splitDocumentAndSave(
                                     context = context,
                                     repository = repository,
@@ -568,9 +657,11 @@ fun SplitPdfDialog(
                                     options = options,
                                     splitTitleSuffix = suffix,
                                     onProgress = { frac, done, total ->
-                                        progressFraction = frac
-                                        progressProcessed = done
-                                        progressTotal = total
+                                        scope.launch(Dispatchers.Main) {
+                                            progressFraction = frac
+                                            progressProcessed = done
+                                            progressTotal = total
+                                        }
                                     }
                                 )
                                 isProcessing = false
@@ -579,6 +670,7 @@ fun SplitPdfDialog(
                                         onSplitSuccess(newDoc.id, stats)
                                     },
                                     onFailure = { err ->
+                                        previewReloadKey++
                                         errorMessage = when (err) {
                                             is EncryptedPdfException -> context.getString(R.string.split_pdf_err_encrypted)
                                             else -> err.message?.takeIf { it.isNotBlank() }

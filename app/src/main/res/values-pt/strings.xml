@@ -533,4 +533,13 @@
     <string name="split_pdf_err_encrypted">PDF protegido por senha não é suportado.</string>
     <string name="split_pdf_err_generic">Não foi possível dividir o PDF.</string>
     <string name="split_pdf_preview_error">Não foi possível gerar a pré-visualização deste PDF.</string>
+    <string name="split_pdf_scope_all">Todas as páginas</string>
+    <string name="split_pdf_scope_current">Só página %1$d</string>
+    <string name="split_pdf_use_default">Usar padrão</string>
+    <string name="split_pdf_custom_pages_count">Ajustes individuais: %1$d página(s)</string>
+    <string name="split_pdf_clear_custom">Limpar</string>
+    <string name="trash_empty_action">Esvaziar lixeira</string>
+    <string name="dlg_empty_trash_title">Esvaziar Lixeira</string>
+    <string name="dlg_empty_trash_msg">Apagar permanentemente %1$d documento(s) na Lixeira? Esta ação não pode ser desfeita.</string>
+    <string name="trash_emptied_toast">Lixeira esvaziada</string>
 </resources>

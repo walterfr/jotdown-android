@@ -5,10 +5,9 @@ import br.com.jotdown.data.entity.DocumentEntity
 import br.com.jotdown.data.repository.DocumentRepository
 import com.tom_roush.pdfbox.cos.COSDictionary
 import com.tom_roush.pdfbox.cos.COSName
-import com.tom_roush.pdfbox.multipdf.PDFCloneUtility
+import com.tom_roush.pdfbox.io.MemoryUsageSetting
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
-import com.tom_roush.pdfbox.pdmodel.PDResources
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +35,8 @@ data class SplitOptions(
     val skipLastPage: Boolean = false,
     val autoSkipSingle: Boolean = false,
     val rtlOrder: Boolean = false,
-    val splitRatio: Float = 0.5f
+    val splitRatio: Float = 0.5f,
+    val pageSplitRatios: Map<Int, Float> = emptyMap()
 )
 
 data class SplitStats(
@@ -141,11 +141,12 @@ object PdfSplitUtil {
                 skippedPages++
                 ops.add(SplitPageOp.Single(sourceIndex = index, totalRot = totalRot, rotChanged = rotChanged))
             } else {
+                val pageRatio = options.pageSplitRatios[index] ?: options.splitRatio
                 val (crop1, crop2) = computeSplitCrops(
                     box = spec.box,
                     totalRot = totalRot,
                     splitDirection = options.splitDirection,
-                    splitRatio = options.splitRatio,
+                    splitRatio = pageRatio,
                     rtlOrder = options.rtlOrder
                 )
                 ops.add(SplitPageOp.Split(sourceIndex = index, crop = crop1, totalRot = totalRot, rotChanged = rotChanged))
@@ -159,12 +160,18 @@ object PdfSplitUtil {
         inputFile: File,
         outputFile: File,
         options: SplitOptions,
+        cacheDir: File? = null,
         onProgress: (fraction: Float, processedPages: Int, totalPages: Int) -> Unit = { _, _, _ -> }
     ): SplitStats {
         try {
             onProgress(0.10f, 0, 0)
+            val memSetting = MemoryUsageSetting.setupTempFileOnly().apply {
+                if (cacheDir != null && cacheDir.isDirectory) {
+                    setTempDir(cacheDir)
+                }
+            }
             val loadedDoc = try {
-                PDDocument.load(inputFile)
+                PDDocument.load(inputFile, memSetting)
             } catch (_: InvalidPasswordException) {
                 throw EncryptedPdfException()
             }
@@ -174,8 +181,8 @@ object PdfSplitUtil {
                 }
 
                 val pageCount = srcDoc.numberOfPages
-                val specs = (0 until pageCount).map { idx ->
-                    val page = srcDoc.getPage(idx)
+                val originalPages = (0 until pageCount).map { idx -> srcDoc.getPage(idx) }
+                val specs = originalPages.map { page ->
                     val rect = page.cropBox ?: page.mediaBox ?: PDRectangle.A4
                     SplitPageSpec(
                         box = PdfBoxRect(rect.lowerLeftX, rect.lowerLeftY, rect.width, rect.height),
@@ -189,52 +196,61 @@ object PdfSplitUtil {
 
                 onProgress(0.35f, 0, totalOut)
 
-                PDDocument().use { outDoc ->
-                    val cloner = PDFCloneUtility(outDoc)
-                    var processed = 0
+                var processed = 0
+                for (sourceIndex in 0 until pageCount) {
+                    val pageOps = opsBySource[sourceIndex].orEmpty()
+                    if (pageOps.isEmpty()) continue
+                    val origPage = originalPages[sourceIndex]
 
-                    for (sourceIndex in 0 until pageCount) {
-                        val pageOps = opsBySource[sourceIndex].orEmpty()
-                        if (pageOps.isEmpty()) continue
-                        val srcPage = srcDoc.getPage(sourceIndex)
-                        val clonedBase = cloner.cloneForNewDocument(srcPage.cosObject) as COSDictionary
-                        // Dropping /Parent below loses attributes inherited from the page tree;
-                        // pin the resolved values on the page itself.
-                        PDPage(clonedBase).apply {
-                            mediaBox = srcPage.mediaBox
-                            cropBox = srcPage.cropBox
-                            rotation = srcPage.rotation
-                            srcPage.resources?.let {
-                                resources = PDResources(cloner.cloneForNewDocument(it.cosObject) as COSDictionary)
-                            }
+                    // Pin any inherited page-tree attributes directly on the page before copying/splitting
+                    origPage.mediaBox = origPage.mediaBox
+                    origPage.cropBox = origPage.cropBox
+                    origPage.rotation = origPage.rotation
+                    origPage.resources?.let { origPage.resources = it }
+
+                    if (pageOps.size == 1) {
+                        val op = pageOps[0]
+                        if (op.rotChanged) {
+                            origPage.rotation = op.totalRot
+                        }
+                        processed++
+                    } else {
+                        val half2Dict = COSDictionary(origPage.cosObject).apply {
+                            removeItem(COSName.PARENT)
+                        }
+                        val op1 = pageOps[0]
+                        if (op1 is SplitPageOp.Split) {
+                            val r1 = PDRectangle(op1.crop.x, op1.crop.y, op1.crop.width, op1.crop.height)
+                            origPage.cropBox = r1
+                            origPage.mediaBox = r1
+                        }
+                        if (op1.rotChanged) {
+                            origPage.rotation = op1.totalRot
                         }
 
-                        for (op in pageOps) {
-                            val pageDict = COSDictionary(clonedBase).apply {
-                                removeItem(COSName.PARENT)
-                            }
-                            val outPage = PDPage(pageDict)
-                            if (op is SplitPageOp.Split) {
-                                val rect = PDRectangle(op.crop.x, op.crop.y, op.crop.width, op.crop.height)
-                                outPage.cropBox = rect
-                                outPage.mediaBox = rect
-                            }
-                            if (op.rotChanged) {
-                                outPage.rotation = op.totalRot
-                            }
-                            outDoc.addPage(outPage)
-                            processed++
-                            if (processed % 10 == 0 || processed == totalOut) {
-                                val frac = 0.35f + (processed.toFloat() / totalOut.coerceAtLeast(1)) * 0.55f
-                                onProgress(frac, processed, totalOut)
-                            }
+                        val op2 = pageOps[1]
+                        val half2 = PDPage(half2Dict)
+                        if (op2 is SplitPageOp.Split) {
+                            val r2 = PDRectangle(op2.crop.x, op2.crop.y, op2.crop.width, op2.crop.height)
+                            half2.cropBox = r2
+                            half2.mediaBox = r2
                         }
+                        if (op2.rotChanged) {
+                            half2.rotation = op2.totalRot
+                        }
+                        srcDoc.pages.insertAfter(half2, origPage)
+                        processed += 2
                     }
 
-                    onProgress(0.95f, totalOut, totalOut)
-                    outputFile.parentFile?.mkdirs()
-                    outDoc.save(outputFile)
+                    if (processed % 10 == 0 || sourceIndex == pageCount - 1) {
+                        val frac = 0.35f + (processed.toFloat() / totalOut.coerceAtLeast(1)) * 0.55f
+                        onProgress(frac, processed, totalOut)
+                    }
                 }
+
+                onProgress(0.95f, totalOut, totalOut)
+                outputFile.parentFile?.mkdirs()
+                srcDoc.save(outputFile)
                 onProgress(1.0f, totalOut, totalOut)
 
                 SplitStats(
@@ -272,7 +288,7 @@ object PdfSplitUtil {
                 else -> return@withContext Result.failure(IllegalStateException("Source PDF file not found"))
             }
 
-            val stats = splitPdfFile(sourceFile, destFile, options, onProgress)
+            val stats = splitPdfFile(sourceFile, destFile, options, context.cacheDir, onProgress)
 
             val coverDir = File(context.filesDir, "covers").also { it.mkdirs() }
             PdfCoverUtil.generateCover(destFile, File(coverDir, "$newDocId.jpg"))
