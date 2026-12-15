@@ -1,0 +1,4 @@
+v3.5.2:
+• Backup mais rápido e confiável no Google Drive e OneDrive para bibliotecas grandes (sem cópia duplicada ou recompressão de PDFs, upload em blocos e timeouts maiores)
+• Barra de progresso em tempo real no backup e restauração com fase atual, porcentagem e MB transferidos
+• Formato unificado de backup (banco, PDFs, capas e áudios) com restauração retrocompatível

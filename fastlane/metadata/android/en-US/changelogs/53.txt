@@ -1,0 +1,4 @@
+v3.5.2:
+• Faster, reliable Google Drive & OneDrive backups for large PDF libraries (no duplicate copy or PDF recompression, chunked resumable upload, higher timeouts)
+• Real-time backup and restore progress bar showing current phase, percentage, and MB transferred
+• Unified backup archive format (DB, PDFs, covers, audio) with backwards-compatible restore
