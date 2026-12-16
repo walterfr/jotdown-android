@@ -26,6 +26,8 @@ import java.util.zip.ZipOutputStream
 object BackupUtil {
 
     private const val DB_NAME = "jotdown_stable.db"
+    /** Folders under filesDir that hold user files; "docs" has the TXT/MD downloaded from the cloud. */
+    internal val FILE_DIRS = listOf("covers", "pdfs", "audio", "docs")
     private const val STREAM_BUFFER_BYTES = 64 * 1024
     private const val PROGRESS_STEP_BYTES = 512L * 1024L
 
@@ -42,6 +44,7 @@ object BackupUtil {
             normalized.startsWith("pdfs/") -> "pdfs" to normalized.removePrefix("pdfs/")
             normalized.startsWith("covers/") -> "covers" to normalized.removePrefix("covers/")
             normalized.startsWith("audio/") -> "audio" to normalized.removePrefix("audio/")
+            normalized.startsWith("docs/") -> "docs" to normalized.removePrefix("docs/")
             normalized.startsWith("backup/databases/") -> "db" to normalized.removePrefix("backup/databases/")
             normalized.startsWith("backup/pdfs/") -> "pdfs" to normalized.removePrefix("backup/pdfs/")
             else -> null
@@ -49,7 +52,7 @@ object BackupUtil {
     }
 
     /**
-     * Generates a backup ZIP file containing Room DB, covers, PDFs, and synced audio recordings.
+     * Generates a backup ZIP file containing Room DB, covers, PDFs, TXT/MD documents, and synced audio recordings.
      */
     suspend fun createZipBackupFile(
         context: Context,
@@ -76,10 +79,10 @@ object BackupUtil {
                 }
             }
 
-            // 2. Covers, PDFs, and synced audio (already compressed formats -> store without deflate CPU)
-            collectDirectoryEntries(File(context.filesDir, "covers"), "covers", compress = false, entries)
-            collectDirectoryEntries(File(context.filesDir, "pdfs"), "pdfs", compress = false, entries)
-            collectDirectoryEntries(File(context.filesDir, "audio"), "audio", compress = false, entries)
+            // 2. User files (mostly already compressed formats -> store without deflate CPU)
+            for (dir in FILE_DIRS) {
+                collectDirectoryEntries(File(context.filesDir, dir), dir, compress = false, entries)
+            }
 
             writeEntriesToZip(backupFile, entries, onProgress)
             backupFile
@@ -216,7 +219,7 @@ object BackupUtil {
     private fun restoreFromStream(context: Context, inputStream: InputStream): Boolean {
         val stagingDir = File(context.cacheDir, "restore_staging_${System.nanoTime()}").also { it.mkdirs() }
         try {
-            val stagedSubdirs = listOf("db", "pdfs", "covers", "audio").associateWith { name ->
+            val stagedSubdirs = (listOf("db") + FILE_DIRS).associateWith { name ->
                 File(stagingDir, name).also { it.mkdirs() }
             }
             var restoredAny = false
@@ -247,17 +250,14 @@ object BackupUtil {
 
             val dbDir = context.getDatabasePath(DB_NAME).parentFile?.also { if (!it.exists()) it.mkdirs() }
                 ?: return false
-            val pdfDir = File(context.filesDir, "pdfs").also { if (!it.exists()) it.mkdirs() }
-            val coverDir = File(context.filesDir, "covers").also { if (!it.exists()) it.mkdirs() }
-            val audioDir = File(context.filesDir, "audio").also { if (!it.exists()) it.mkdirs() }
 
             val application = context.applicationContext as br.com.jotdown.JotdownApplication
             application.database.close()
 
             copyDirectoryContents(stagedSubdirs.getValue("db"), dbDir)
-            copyDirectoryContents(stagedSubdirs.getValue("pdfs"), pdfDir)
-            copyDirectoryContents(stagedSubdirs.getValue("covers"), coverDir)
-            copyDirectoryContents(stagedSubdirs.getValue("audio"), audioDir)
+            for (dir in FILE_DIRS) {
+                copyDirectoryContents(stagedSubdirs.getValue(dir), File(context.filesDir, dir).also { it.mkdirs() })
+            }
             return true
         } finally {
             runCatching { stagingDir.deleteRecursively() }

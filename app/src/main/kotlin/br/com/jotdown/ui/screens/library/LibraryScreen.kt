@@ -81,6 +81,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
     val billing = (context.applicationContext as br.com.jotdown.JotdownApplication).billingProvider
     val isPro by billing.isPro.collectAsState()
     val displayDocuments by viewModel.displayDocuments.collectAsState()
+    val trashCount by viewModel.trashCount.collectAsState()
     val folders by viewModel.folders.collectAsState()
     val currentFolder by viewModel.currentFolder.collectAsState()
     val currentFilter by viewModel.currentFilter.collectAsState()
@@ -709,7 +710,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
         AlertDialog(
             onDismissRequest = { showEmptyTrashDialog = false },
             title = { Text(stringResource(R.string.dlg_empty_trash_title)) },
-            text = { Text(stringResource(R.string.dlg_empty_trash_msg, displayDocuments.size)) },
+            text = { Text(stringResource(R.string.dlg_empty_trash_msg, trashCount)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.emptyTrash(context)

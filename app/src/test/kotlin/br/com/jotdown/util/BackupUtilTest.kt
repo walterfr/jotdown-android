@@ -35,6 +35,14 @@ class BackupUtilTest {
     }
 
     @Test
+    fun everyBackedUpFolder_isRestoredToItself() {
+        assertTrue("docs" in BackupUtil.FILE_DIRS)
+        for (dir in BackupUtil.FILE_DIRS) {
+            assertEquals(dir to "x.bin", BackupUtil.mapBackupEntryTarget("$dir/x.bin"))
+        }
+    }
+
+    @Test
     fun writeEntriesToZip_reportsMonotonicProgressAndPreservesBytes() {
         val dbBytes = "SQLite test payload repeated\n".repeat(200).toByteArray()
         val pdfBytes = ByteArray(1_200_000) { i -> ((i * 31) and 0xFF).toByte() }

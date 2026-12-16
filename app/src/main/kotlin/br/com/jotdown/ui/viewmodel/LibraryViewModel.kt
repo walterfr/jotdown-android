@@ -126,6 +126,10 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** Whole trash, regardless of search/tab: what emptyTrash() deletes. */
+    val trashCount: StateFlow<Int> = repository.getTrashedDocumentSummaries().map { it.size }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+
     private data class Tuple5<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, val e: E)
 
     fun enterFolder(folder: FolderEntity?) { _currentFolder.value = folder }
