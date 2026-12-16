@@ -48,7 +48,10 @@ data class DocumentEntity(
     val isLocked: Boolean = false,
     /** Authors after the first, as "Last, First; Last, First". */
     @ColumnInfo(defaultValue = "")
-    val coAuthors: String = ""
+    val coAuthors: String = "",
+    /** Last time the reader opened it, epoch millis; 0 = never. Not [accessDate], which is citation text typed by the user. */
+    @ColumnInfo(defaultValue = "0")
+    val lastOpenedAt: Long = 0L
 )
 
 data class Author(val last: String, val first: String)

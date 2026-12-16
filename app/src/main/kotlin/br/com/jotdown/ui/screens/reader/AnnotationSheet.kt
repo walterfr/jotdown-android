@@ -33,6 +33,7 @@ fun AnnotationSheet(
     onDelete: (Long) -> Unit,
     onGoToPage: (Int) -> Unit
 ) {
+    var pendingDeleteId by remember { mutableStateOf<Long?>(null) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
             modifier = Modifier.fillMaxWidth(0.85f).fillMaxHeight(0.8f),
@@ -50,7 +51,7 @@ fun AnnotationSheet(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(stringResource(R.string.annot_sheet_title), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(24.dp)) {
+                    IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = Color.White)
                     }
                 }
@@ -74,7 +75,7 @@ fun AnnotationSheet(
                                 Column(modifier = Modifier.padding(12.dp)) {
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
                                         Text(stringResource(R.string.reader_page_n, annot.page + pageOffset), fontWeight = FontWeight.Bold, color = Color(0xFFB45309), fontSize = 12.sp)
-                                        IconButton(onClick = { onDelete(annot.id) }, modifier = Modifier.size(20.dp)) {
+                                        IconButton(onClick = { pendingDeleteId = annot.id }) {
                                             Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.common_delete), tint = Color.Red.copy(alpha = 0.7f))
                                         }
                                     }
@@ -86,6 +87,20 @@ fun AnnotationSheet(
                     }
                 }
             }
+        }
+        pendingDeleteId?.let { id ->
+            AlertDialog(
+                onDismissRequest = { pendingDeleteId = null },
+                text = { Text(stringResource(R.string.annot_delete_confirm)) },
+                confirmButton = {
+                    TextButton(onClick = { onDelete(id); pendingDeleteId = null }) {
+                        Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pendingDeleteId = null }) { Text(stringResource(R.string.common_cancel)) }
+                }
+            )
         }
     }
 

@@ -251,6 +251,8 @@
     <string name="readerbar_share_original_pdf">Compartilhar PDF Original</string>
     <string name="readerbar_share_annotated_pdf">Exportar PDF com Anotações</string>
     <string name="reader_exporting_annotated_pdf">Exportando PDF anotado…</string>
+    <string name="reader_open_err_encrypted">Este PDF é protegido por senha. Remova a senha em outro aplicativo e importe-o novamente.</string>
+    <string name="reader_open_err_damaged">Não foi possível abrir este PDF. O arquivo pode estar danificado ou ausente.</string>
     <string name="highlight_note_title">Fichamento da citação</string>
     <string name="highlight_note_hint">O que este trecho significa para a sua pesquisa…</string>
     <string name="doi_label">DOI (Identificador de Objeto Digital)</string>
@@ -438,7 +440,6 @@
 
     <!-- Fase P2: PenBox, Fita de Estudo, Janela Dividida, Notas de Áudio, Bloqueio Biométrico, WebDAV -->
     <string name="penbox_add_preset">Salvar predefinição</string>
-    <string name="penbox_preset_label">Predefinição</string>
     <string name="penbox_saved_toast">Predefinição salva na PenBox</string>
     <string name="penbox_removed_toast">Predefinição removida</string>
 
@@ -546,4 +547,22 @@
     <string name="dlg_empty_trash_title">Esvaziar Lixeira</string>
     <string name="dlg_empty_trash_msg">Apagar permanentemente %1$d documento(s) na Lixeira? Esta ação não pode ser desfeita.</string>
     <string name="trash_emptied_toast">Lixeira esvaziada</string>
+    <string name="color_black">Preto</string>
+    <string name="color_white">Branco</string>
+    <string name="color_gray">Cinza</string>
+    <string name="color_brown">Marrom</string>
+    <string name="color_red">Vermelho</string>
+    <string name="color_orange">Laranja</string>
+    <string name="color_yellow">Amarelo</string>
+    <string name="color_green">Verde</string>
+    <string name="color_cyan">Ciano</string>
+    <string name="color_blue">Azul</string>
+    <string name="color_purple">Roxo</string>
+    <string name="color_pink">Rosa</string>
+    <string name="thickness_option">Espessura %1$.1fx</string>
+    <string name="annot_delete_confirm">Apagar este post-it? Esta ação não pode ser desfeita.</string>
+    <string name="tip_undo_gesture">Dica: toque com dois dedos para desfazer, ou com três para refazer.</string>
+    <string name="tip_hold_to_shape">Dica: segure a caneta parada no fim do traço para ajustar linhas e formas.</string>
+    <string name="tip_preset_remove">Dica: mantenha uma predefinição pressionada para removê-la.</string>
+    <string name="tool_more">Mais ferramentas</string>
 </resources>

@@ -85,7 +85,7 @@ class DocumentRepository(
     suspend fun clearFolder(folderId: Long) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { documentDao.clearFolder(folderId); triggerSync() } 
     suspend fun updateFavoriteStatus(id: String, isFavorite: Boolean) { documentDao.updateFavoriteStatus(id, isFavorite); triggerSync() }
     suspend fun updateTrashStatus(id: String, isTrashed: Boolean) { documentDao.updateTrashStatus(id, isTrashed); triggerSync() }
-    suspend fun updateAccessDate(id: String, accessDate: String) { documentDao.updateAccessDate(id, accessDate); triggerSync() }
+    suspend fun updateLastOpenedAt(id: String, openedAt: Long) { documentDao.updateLastOpenedAt(id, openedAt); triggerSync() }
     suspend fun updateReadingStatus(id: String, status: String) { documentDao.updateReadingStatus(id, status); triggerSync() }
     suspend fun updatePagePadding(id: String, mode: String, color: String) {
         documentDao.updatePagePadding(id, mode, color)

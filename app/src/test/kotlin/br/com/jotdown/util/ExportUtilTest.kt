@@ -110,6 +110,19 @@ class ExportUtilTest {
     }
 
     @Test
+    fun toMarkdown_includesHighlightNoteAndAppliesPageOffset() {
+        val md = ExportUtil.toMarkdown(
+            makeDoc(),
+            listOf(AnnotationEntity(id = 1, documentId = "doc-1", page = 2, x = 0f, y = 0f, text = "Post-it", color = "#FDE047")),
+            listOf(HighlightEntity(id = 1, documentId = "doc-1", page = 3, text = "Trecho", note = " Meu fichamento ")),
+            pageOffset = 10,
+        )
+
+        assertTrue(md.contains("### Página 13\n\n> Trecho\n\nMeu fichamento\n"))
+        assertTrue(md.contains("- **p. 12** — Post-it"))
+    }
+
+    @Test
     fun toMarkdown_annotations_categorizedByColorAndSortedByPage() {
         val doc = makeDoc()
         val annotations = listOf(

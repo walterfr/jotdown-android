@@ -121,7 +121,7 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
                 "Z-A" -> filtered.sortedByDescending { it.title.ifBlank { it.fileName }.lowercase() }
                 "Fichamentos" -> filtered.sortedByDescending { it.highlightCount + it.annotationCount }
                 "Favoritos" -> filtered.sortedWith(compareByDescending<DocumentSummary> { it.isFavorite }.thenByDescending { it.dateAdded })
-                else -> filtered.sortedByDescending { it.dateAdded } // "Recentes"
+                else -> filtered.sortedByDescending { maxOf(it.lastOpenedAt, it.dateAdded) } // "Recentes"
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -433,6 +433,7 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
             .remove("last_$id")
             .remove("scroll_offset_$id")
             .remove("page_offset_$id")
+            .remove("pages_$id")
             .apply()
 
         repository.deleteDocument(id)

@@ -20,6 +20,7 @@ object ExportUtil {
         doc: DocumentEntity,
         annotations: List<AnnotationEntity>,
         highlights: List<HighlightEntity>,
+        pageOffset: Int = 0,
     ): String = buildString {
         val date = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")).format(Date())
 
@@ -71,12 +72,17 @@ object ExportUtil {
             var lastPage = -1
             validHighlights.forEach { h ->
                 if (h.page != lastPage) {
-                    appendLine("### Página ${h.page}")
+                    appendLine("### Página ${h.page + pageOffset}")
                     appendLine()
                     lastPage = h.page
                 }
                 appendLine("> ${h.text.trim()}")
                 appendLine()
+                // Fichamento da citação, logo abaixo do trecho que o motivou.
+                if (h.note.isNotBlank()) {
+                    appendLine(h.note.trim())
+                    appendLine()
+                }
             }
         }
 
@@ -101,7 +107,7 @@ object ExportUtil {
                 val categoryName = categories[colorArgb] ?: "Geral / Outros"
                 appendLine("### $categoryName")
                 list.sortedBy { it.page }.forEach { a ->
-                    appendLine("- **p. ${a.page}** — ${a.text.trim()}")
+                    appendLine("- **p. ${a.page + pageOffset}** — ${a.text.trim()}")
                 }
                 appendLine()
             }

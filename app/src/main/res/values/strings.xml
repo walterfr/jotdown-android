@@ -251,6 +251,8 @@
     <string name="readerbar_share_original_pdf">Share Original PDF</string>
     <string name="readerbar_share_annotated_pdf">Export PDF with Annotations</string>
     <string name="reader_exporting_annotated_pdf">Exporting annotated PDF…</string>
+    <string name="reader_open_err_encrypted">This PDF is password-protected. Remove the password in another app and import it again.</string>
+    <string name="reader_open_err_damaged">This PDF could not be opened. The file may be damaged or missing.</string>
     <string name="highlight_note_title">Note on this quote</string>
     <string name="highlight_note_hint">What this passage means for your research…</string>
     <string name="doi_label">DOI (Digital Object Identifier)</string>
@@ -438,7 +440,6 @@
 
     <!-- Phase P2: PenBox, Study Tape, Multi-Window, Audio Notes, Biometric Lock, WebDAV -->
     <string name="penbox_add_preset">Save preset</string>
-    <string name="penbox_preset_label">Preset</string>
     <string name="penbox_saved_toast">Preset saved to PenBox</string>
     <string name="penbox_removed_toast">Preset removed</string>
 
@@ -546,4 +547,22 @@
     <string name="dlg_empty_trash_title">Empty Trash</string>
     <string name="dlg_empty_trash_msg">Permanently delete %1$d document(s) in Trash? This action cannot be undone.</string>
     <string name="trash_emptied_toast">Trash emptied</string>
+    <string name="color_black">Black</string>
+    <string name="color_white">White</string>
+    <string name="color_gray">Gray</string>
+    <string name="color_brown">Brown</string>
+    <string name="color_red">Red</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_yellow">Yellow</string>
+    <string name="color_green">Green</string>
+    <string name="color_cyan">Cyan</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_pink">Pink</string>
+    <string name="thickness_option">Thickness %1$.1fx</string>
+    <string name="annot_delete_confirm">Delete this sticky note? This action cannot be undone.</string>
+    <string name="tip_undo_gesture">Tip: tap with two fingers to undo, or three to redo.</string>
+    <string name="tip_hold_to_shape">Tip: hold the pen still at the end of a stroke to straighten lines and shapes.</string>
+    <string name="tip_preset_remove">Tip: press and hold a saved preset to remove it.</string>
+    <string name="tool_more">More tools</string>
 </resources>

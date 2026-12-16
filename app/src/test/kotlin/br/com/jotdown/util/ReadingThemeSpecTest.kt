@@ -54,6 +54,23 @@ class ReadingThemeSpecTest {
     }
 
     @Test
+    fun inkOnDarkPage_keepsLegibleColorsAndLightensDarkOnes() {
+        assertEquals(0xFFFFFFFF.toInt(), ReadingThemeSpec.inkOnDarkPage(0xFF000000.toInt()))
+        // Already legible: unchanged
+        assertEquals(0xFFFEF08A.toInt(), ReadingThemeSpec.inkOnDarkPage(0xFFFEF08A.toInt()))
+        assertEquals(0xFFF59E0B.toInt(), ReadingThemeSpec.inkOnDarkPage(0xFFF59E0B.toInt()))
+        // Navy stays blue, and alpha is preserved
+        val navy = ReadingThemeSpec.inkOnDarkPage(0x801E3A8A.toInt())
+        assertEquals(0x80, navy ushr 24)
+        assertTrue((navy and 0xFF) > (navy shr 16 and 0xFF))
+
+        for (c in listOf(0x000000, 0x1F2937, 0x4B5563, 0x78350F, 0x1E3A8A, 0x2563EB, 0x7C3AED, 0xDC2626, 0x0000FF)) {
+            val shown = ReadingThemeSpec.inkOnDarkPage(c or 0xFF000000.toInt())
+            assertTrue("%06X".format(c), ReadingThemeSpec.contrastOnDarkPage(shown) >= 4.5)
+        }
+    }
+
+    @Test
     fun computeTargetRenderScale_respectsThresholdCapAndPixelBudget() {
         // Off-screen or low zoom -> 1f
         assertEquals(1f, ReadingThemeSpec.computeTargetRenderScale(2.5f, false, 1000, 1400), 1e-4f)

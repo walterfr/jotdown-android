@@ -267,6 +267,10 @@ class ReaderViewModel(
         _document.value = _document.value?.copy(pagePaddingMode = mode, pagePaddingColor = color)
     }
 
+    fun markOpened() = viewModelScope.launch(Dispatchers.IO) {
+        repository.updateLastOpenedAt(documentId, System.currentTimeMillis())
+    }
+
     fun updateReadingTheme(theme: String) = viewModelScope.launch(Dispatchers.IO) {
         repository.updateReadingTheme(documentId, theme)
         _document.value = _document.value?.copy(readingTheme = theme)

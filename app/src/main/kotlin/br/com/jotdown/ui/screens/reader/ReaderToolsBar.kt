@@ -17,9 +17,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.StickyNote2
 import androidx.compose.material.icons.automirrored.filled.Undo
@@ -35,12 +38,17 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import br.com.jotdown.R
+import br.com.jotdown.util.ColorNameUtil
 import br.com.jotdown.util.PenBoxPresetUtil
+import kotlinx.coroutines.launch
 
 // Paleta de cores das ferramentas de desenho
 private val toolPalette = listOf(
@@ -128,7 +136,7 @@ fun ReaderToolsBar(
                 shadowElevation = 6.dp,
             ) {
                 LazyRow(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -136,15 +144,16 @@ fun ReaderToolsBar(
                         val isActivePreset = activeTool.name == preset.toolName &&
                             strokeColor == preset.colorArgb &&
                             kotlin.math.abs(strokeWidthMultiplier - preset.widthMultiplier) < 0.05f
-                        val toolIcon = when (preset.toolName) {
-                            "PENCIL" -> Icons.Default.Brush
-                            "HIGHLIGHTER" -> Icons.Default.BorderColor
-                            else -> Icons.Default.Edit
+                        val (toolIcon, toolLabel) = when (preset.toolName) {
+                            "PENCIL" -> Icons.Default.Brush to R.string.tool_pencil
+                            "HIGHLIGHTER" -> Icons.Default.BorderColor to R.string.tool_highlighter
+                            else -> Icons.Default.Edit to R.string.tool_pen
                         }
                         Surface(
                             shape = RoundedCornerShape(50),
                             color = if (isActivePreset) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(50))
                                 .border(
                                     width = if (isActivePreset) 1.5.dp else 1.dp,
@@ -153,6 +162,7 @@ fun ReaderToolsBar(
                                 )
                                 .combinedClickable(
                                     onClick = { onSelectPreset(preset) },
+                                    onLongClickLabel = stringResource(R.string.common_delete),
                                     onLongClick = { onRemovePreset(preset.id) }
                                 )
                         ) {
@@ -163,7 +173,7 @@ fun ReaderToolsBar(
                             ) {
                                 Icon(
                                     imageVector = toolIcon,
-                                    contentDescription = stringResource(R.string.penbox_preset_label),
+                                    contentDescription = "${stringResource(toolLabel)}, ${stringResource(ColorNameUtil.nameRes(preset.colorArgb))}",
                                     tint = Color(preset.colorArgb),
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -187,6 +197,7 @@ fun ReaderToolsBar(
                             shape = RoundedCornerShape(50),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(50))
                                 .clickable { onAddCurrentPreset() }
                         ) {
@@ -227,13 +238,12 @@ fun ReaderToolsBar(
                         shadowElevation = 6.dp,
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             toolPalette.forEach { color ->
                                 ColorDot(
-                                    color      = Color(color),
+                                    argb       = color,
                                     isSelected = strokeColor == color,
                                     onClick    = { onColorSelect(color) },
                                 )
@@ -242,6 +252,7 @@ fun ReaderToolsBar(
                             val isCustomColor = strokeColor !in toolPalette
                             Box(
                                 modifier = Modifier
+                                    .minimumInteractiveComponentSize()
                                     .size(32.dp)
                                     .clip(CircleShape)
                                     .background(if (isCustomColor) Color(strokeColor) else MaterialTheme.colorScheme.surface)
@@ -275,12 +286,12 @@ fun ReaderToolsBar(
                     shadowElevation = 6.dp,
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         strokeWidths.forEach { (multiplier, dotSize) ->
                             ThicknessDot(
+                                multiplier = multiplier,
                                 visualSize = dotSize,
                                 isSelected = strokeWidthMultiplier == multiplier,
                                 dotColor   = if (activeTool == Tool.ERASER)
@@ -293,6 +304,7 @@ fun ReaderToolsBar(
                         val isCustomWidth = strokeWidths.none { kotlin.math.abs(it.first - strokeWidthMultiplier) < 0.01f }
                         Box(
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .size(32.dp)
                                 .clip(CircleShape)
                                 .background(if (isCustomWidth) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent)
@@ -321,6 +333,7 @@ fun ReaderToolsBar(
                         tonalElevation = 6.dp,
                         shadowElevation = 6.dp,
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(50))
                             .clickable { onToggleTapeRevealAll() }
                     ) {
@@ -353,7 +366,7 @@ fun ReaderToolsBar(
                         shadowElevation = 6.dp,
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -366,8 +379,9 @@ fun ReaderToolsBar(
                                     shape = RoundedCornerShape(50),
                                     color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                                     modifier = Modifier
+                                        .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(50))
-                                        .clickable { onEraserModeSelect(mode) }
+                                        .selectable(selected, role = Role.RadioButton) { onEraserModeSelect(mode) }
                                 ) {
                                     Text(
                                         text = stringResource(labelRes),
@@ -392,19 +406,39 @@ fun ReaderToolsBar(
             shadowElevation = 16.dp,
         ) {
             Row(
-                modifier = Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                toolButtons.forEach { (tool, icon, labelRes) ->
-                    ToolIconButton(
-                        icon       = icon,
-                        label      = stringResource(labelRes),
-                        isSelected = activeTool == tool,
-                        onClick    = { onToolSelect(tool) },
-                    )
+                // Só as ferramentas rolam: desfazer/refazer ficam sempre à vista em tela estreita.
+                val toolsScroll = rememberScrollState()
+                val scope = rememberCoroutineScope()
+                Row(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .horizontalScroll(toolsScroll),
+                ) {
+                    toolButtons.forEach { (tool, icon, labelRes) ->
+                        ToolIconButton(
+                            icon       = icon,
+                            label      = stringResource(labelRes),
+                            isSelected = activeTool == tool,
+                            onClick    = { onToolSelect(tool) },
+                        )
+                    }
+                }
+
+                // Seta só quando nem todas cabem; sem ela nada indica que há mais ferramentas.
+                if (toolsScroll.maxValue in 1 until Int.MAX_VALUE) {
+                    val forward = toolsScroll.canScrollForward
+                    IconButton(onClick = {
+                        scope.launch { toolsScroll.animateScrollTo(if (forward) toolsScroll.maxValue else 0) }
+                    }) {
+                        Icon(
+                            if (forward) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                            contentDescription = stringResource(R.string.tool_more),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
 
                 VerticalDivider(
@@ -415,14 +449,14 @@ fun ReaderToolsBar(
                 )
 
                 // Undo / Redo
-                IconButton(onClick = onUndo, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = onUndo) {
                     Icon(
                         Icons.AutoMirrored.Filled.Undo,
                         contentDescription = stringResource(R.string.tool_undo),
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
                     )
                 }
-                IconButton(onClick = onRedo, modifier = Modifier.size(40.dp)) {
+                IconButton(onClick = onRedo) {
                     Icon(
                         Icons.AutoMirrored.Filled.Redo,
                         contentDescription = stringResource(R.string.tool_redo),
@@ -456,38 +490,44 @@ fun ReaderToolsBar(
 
 /** Círculo de cor com animação de tamanho e anel de seleção. */
 @Composable
-private fun ColorDot(color: Color, isSelected: Boolean, onClick: () -> Unit) {
+private fun ColorDot(argb: Int, isSelected: Boolean, onClick: () -> Unit) {
+    val colorName = stringResource(ColorNameUtil.nameRes(argb))
     val size by animateDpAsState(targetValue = if (isSelected) 32.dp else 26.dp, label = "dotSize")
     Box(
         modifier = Modifier
+            .minimumInteractiveComponentSize()
             .size(size)
             .clip(CircleShape)
-            .background(color)
+            .background(Color(argb))
             .then(
                 if (isSelected)
                     Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), CircleShape)
                 else Modifier
             )
-            .clickable { onClick() },
+            .selectable(isSelected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = colorName },
     )
 }
 
 /**
  * Indicador de espessura: círculo sólido na cor atual da ferramenta,
- * com borda de seleção quando ativo. Tamanho fixo de toque (32dp),
+ * com borda de seleção quando ativo. Tamanho fixo de toque (48dp),
  * o círculo visual cresce conforme a espessura representada.
  */
 @Composable
 private fun ThicknessDot(
+    multiplier: Float,
     visualSize: Dp,
     isSelected: Boolean,
     dotColor: Color,
     onClick: () -> Unit,
 ) {
+    val label = stringResource(R.string.thickness_option, multiplier)
     Box(
         modifier = Modifier
-            .size(32.dp)
-            .clickable { onClick() },
+            .size(48.dp)
+            .selectable(isSelected, role = Role.RadioButton, onClick = onClick)
+            .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -520,7 +560,7 @@ fun ToolIconButton(
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .background(
                     if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
@@ -628,8 +668,10 @@ fun CustomColorDialog(
                         ) {
                             rowColors.forEach { c ->
                                 val isSelected = (currentColor.toArgb() and 0x00FFFFFF) == (c and 0x00FFFFFF)
+                                val colorName = stringResource(ColorNameUtil.nameRes(c))
                                 Box(
                                     modifier = Modifier
+                                        .minimumInteractiveComponentSize()
                                         .size(34.dp)
                                         .clip(CircleShape)
                                         .background(Color(c))
@@ -638,7 +680,8 @@ fun CustomColorDialog(
                                                 Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
                                             else Modifier.border(0.5.dp, Color.Black.copy(alpha = 0.2f), CircleShape)
                                         )
-                                        .clickable {
+                                        .semantics { contentDescription = colorName }
+                                        .selectable(isSelected, role = Role.RadioButton) {
                                             val selected = Color(c)
                                             red = selected.red * 255f
                                             green = selected.green * 255f

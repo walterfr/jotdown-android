@@ -1,5 +1,6 @@
 package br.com.jotdown.util
 
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
@@ -99,6 +100,36 @@ data class ReadingThemeSpec(
             THEME_GREEN -> GREEN
             THEME_DARK -> DARK
             else -> LIGHT
+        }
+
+        private const val MIN_INK_CONTRAST = 4.5
+
+        /** WCAG contrast of an opaque ink against the dark theme margin, the lightest surface it is drawn on. */
+        internal fun contrastOnDarkPage(argb: Int): Double {
+            fun luminance(r: Int, g: Int, b: Int): Double {
+                fun channel(v: Int): Double {
+                    val c = v / 255.0
+                    return if (c <= 0.04045) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+                }
+                return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+            }
+            val (pr, pg, pb) = DARK.resolveMarginRgb(PagePaddingSpec.COLOR_WHITE)
+            val ink = luminance(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF)
+            return (ink + 0.05) / (luminance(pr, pg, pb) + 0.05)
+        }
+
+        /**
+         * Ink color to show on a dark page. Colors that would disappear get their lightness mirrored (black turns
+         * white, hue kept) and are then lightened until legible. Display only: the saved stroke keeps its real color.
+         */
+        fun inkOnDarkPage(argb: Int): Int {
+            if (contrastOnDarkPage(argb) >= MIN_INK_CONTRAST) return argb
+            var rgb = listOf(argb shr 16 and 0xFF, argb shr 8 and 0xFF, argb and 0xFF)
+            fun packed() = (argb and 0xFF000000.toInt()) or (rgb[0] shl 16) or (rgb[1] shl 8) or rgb[2]
+            val mirror = 255 - rgb.max() - rgb.min()
+            if (mirror > 0) rgb = rgb.map { it + mirror }
+            while (contrastOnDarkPage(packed()) < MIN_INK_CONTRAST) rgb = rgb.map { it + (255 - it + 9) / 10 }
+            return packed()
         }
 
         fun computeTargetRenderScale(

@@ -237,7 +237,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
                             label = { 
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     Text(tag)
-                                    IconButton(onClick = { tagToRename = tag; renameText = tag }, modifier = Modifier.size(24.dp)) { Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_rename), modifier = Modifier.size(16.dp)) }
+                                    IconButton(onClick = { tagToRename = tag; renameText = tag }) { Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_rename), modifier = Modifier.size(16.dp)) }
                                 }
                             }, 
                             selected = currentFilter == "Tag:$tag", 
@@ -959,11 +959,20 @@ private fun DocumentCoverCard(
                 }
             }
         }
+        // Gravado pelo leitor ao abrir; documentos nunca abertos não têm progresso.
+        val pdfPrefs = context.getSharedPreferences("pdf_prefs", android.content.Context.MODE_PRIVATE)
+        val pageCount = pdfPrefs.getInt("pages_${doc.id}", 0)
+        if (pageCount > 1) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.split_pdf_page_of, pdfPrefs.getInt("last_${doc.id}", 1).coerceIn(1, pageCount), pageCount),
+                fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Spacer(Modifier.height(4.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
              Text(stringResource(R.string.lib_stats, doc.highlightCount, doc.annotationCount), fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
-             val accessTs = doc.accessDate.toLongOrNull()
-             val dateToShow = if (accessTs != null && accessTs > 0) stringResource(R.string.lib_read_prefix, dateFormat.format(Date(accessTs))) else dateFormat.format(Date(doc.dateAdded))
+             val dateToShow = if (doc.lastOpenedAt > 0) stringResource(R.string.lib_read_prefix, dateFormat.format(Date(doc.lastOpenedAt))) else dateFormat.format(Date(doc.dateAdded))
              Text(dateToShow, fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
         }
     }

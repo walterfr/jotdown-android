@@ -90,6 +90,7 @@ import br.com.jotdown.util.PdfTextLayerUtil
 import br.com.jotdown.util.PdfVectorExportUtil
 import br.com.jotdown.util.PenBoxPresetUtil
 import br.com.jotdown.util.ReadingThemeSpec
+import br.com.jotdown.util.Tips
 import br.com.jotdown.util.ShapeRecognitionUtil
 import br.com.jotdown.util.StrokeGeometryUtil
 import br.com.jotdown.util.StrokeSmoothingUtil
@@ -165,6 +166,19 @@ fun ReaderScreen(
     var pendingRecordStart by remember { mutableStateOf(false) }
 
     val coroutineScope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    fun showTip(vararg tips: Pair<String, Int>?) {
+        val textRes = Tips.claim(prefs, tips.filterNotNull()) ?: return
+        coroutineScope.launch {
+            snackbarHostState.showSnackbar(context.getString(textRes), withDismissAction = true, duration = SnackbarDuration.Long)
+        }
+    }
+
+    fun savePenPresets(presets: List<PenBoxPresetUtil.PenPreset>) {
+        penPresets = presets
+        prefs.edit().putString("penbox_presets", PenBoxPresetUtil.serializePresets(presets)).apply()
+    }
 
     fun beginAudioRecording() {
         if (docId.isBlank()) return
@@ -275,6 +289,7 @@ fun ReaderScreen(
     val initialScrollOffset = remember(docId) { prefs.getInt("scroll_offset_$docId", 0).coerceAtLeast(0) }
 
     var numPages        by remember { mutableIntStateOf(0) }
+    var openErrorRes    by remember { mutableStateOf<Int?>(null) }
     var showSidebar     by remember { mutableStateOf(false) }
     var showAnnotations by remember { mutableStateOf(false) }
     var showHighlightNote by remember { mutableStateOf(false) }
@@ -356,6 +371,7 @@ fun ReaderScreen(
         val file = pdfFile ?: return@LaunchedEffect
         // Documentos txt/md são renderizados pelo TextReader; não abre PdfRenderer
         if (isTextFormat) return@LaunchedEffect
+        openErrorRes = null
         withContext(Dispatchers.IO) {
             try {
                 renderMutex.withLock {
@@ -374,8 +390,15 @@ fun ReaderScreen(
                     fileDescriptor = fd
                     pdfRenderer = renderer
                     numPages = renderer.pageCount
+                    if (docId.isNotBlank()) prefs.edit().putInt("pages_$docId", renderer.pageCount).apply()
                 }
-            } catch (e: Exception) { e.printStackTrace() }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.printStackTrace()
+                // PdfRenderer sinaliza senha (ou criptografia não suportada) com SecurityException.
+                openErrorRes = if (e is SecurityException) R.string.reader_open_err_encrypted else R.string.reader_open_err_damaged
+            }
         }
     }
 
@@ -412,16 +435,9 @@ fun ReaderScreen(
         }
     }
     LaunchedEffect(document?.id) {
-        val doc = document
-        if (!hasRecordedAccess && doc != null) {
+        if (!hasRecordedAccess && document != null) {
             hasRecordedAccess = true
-            // Registra a data de acesso atual (B8)
-            viewModel.saveMetadata(
-                doc.docType, doc.authorLastName, doc.authorFirstName,
-                doc.title, doc.subtitle, doc.edition, doc.city,
-                doc.publisher, doc.year, doc.journal, doc.volume,
-                doc.pages, doc.url, accessDate = System.currentTimeMillis().toString()
-            )
+            viewModel.markOpened()
         }
     }
 
@@ -505,6 +521,7 @@ fun ReaderScreen(
                 )
             }
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             AnimatedVisibility(
                 visible = !isFullscreen,
@@ -541,16 +558,25 @@ fun ReaderScreen(
                             widthMultiplier = strokeWidthMultiplier
                         )
                         if (updated != penPresets) {
-                            penPresets = updated
-                            prefs.edit().putString("penbox_presets", PenBoxPresetUtil.serializePresets(updated)).apply()
+                            // Fecha um "Desfazer" pendente: ele restauraria a lista sem esta predefinição.
+                            snackbarHostState.currentSnackbarData?.dismiss()
+                            savePenPresets(updated)
                             Toast.makeText(context, context.getString(R.string.penbox_saved_toast), Toast.LENGTH_SHORT).show()
+                            showTip("preset_remove" to R.string.tip_preset_remove)
                         }
                     },
                     onRemovePreset        = { presetId ->
-                        val updated = PenBoxPresetUtil.removePreset(penPresets, presetId)
-                        penPresets = updated
-                        prefs.edit().putString("penbox_presets", PenBoxPresetUtil.serializePresets(updated)).apply()
-                        Toast.makeText(context, context.getString(R.string.penbox_removed_toast), Toast.LENGTH_SHORT).show()
+                        val previous = penPresets
+                        savePenPresets(PenBoxPresetUtil.removePreset(previous, presetId))
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        coroutineScope.launch {
+                            val result = snackbarHostState.showSnackbar(
+                                message = context.getString(R.string.penbox_removed_toast),
+                                actionLabel = context.getString(R.string.tool_undo),
+                                duration = SnackbarDuration.Long
+                            )
+                            if (result == SnackbarResult.ActionPerformed) savePenPresets(previous)
+                        }
                     },
                     tapeRevealAll         = tapeRevealAll,
                     onToggleTapeRevealAll = {
@@ -565,7 +591,14 @@ fun ReaderScreen(
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(if (isFullscreen) PaddingValues(0.dp) else padding)) {
             val file = pdfFile
-            if (file != null && numPages > 0) {
+            val openError = openErrorRes
+            if (openError != null) {
+                Text(
+                    stringResource(openError),
+                    modifier = Modifier.align(Alignment.Center).padding(32.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            } else if (file != null && numPages > 0) {
                 val targetUndoPage = lastEditedPage.takeIf { it in 1..numPages } ?: currentPage
                 PdfViewer(
                     pdfFile         = file,
@@ -661,6 +694,10 @@ fun ReaderScreen(
                     onSaveDrawing   = { page, json ->
                         lastEditedPage = page
                         viewModel.saveDrawing(page, json)
+                        showTip(
+                            ("undo_gesture" to R.string.tip_undo_gesture).takeIf { twoThreeFingerUndo },
+                            ("hold_to_shape" to R.string.tip_hold_to_shape).takeIf { holdToShape && (activeTool == Tool.PEN || activeTool == Tool.PENCIL) }
+                        )
                     },
                     onUndo = { undoTrigger = System.nanoTime() },
                     onRedo = { redoTrigger = System.nanoTime() },
@@ -1013,7 +1050,8 @@ fun ReaderScreen(
 
     if (ocrResult != null) {
         AlertDialog(
-            onDismissRequest = { ocrResult = null; pendingOcrRectsJson = "" },
+            // Texto editado só sai por Salvar ou Cancelar, nunca por um toque fora.
+            onDismissRequest = { if (textToEdit == ocrResult?.second) { ocrResult = null; pendingOcrRectsJson = "" } },
             title = { Text(stringResource(R.string.reader_review_ocr_title)) },
             text = {
                 OutlinedTextField(
@@ -1457,7 +1495,11 @@ fun ReaderScreen(
             audioRecordings.find { it.id == recId }
         }
         AlertDialog(
-            onDismissRequest = { pendingAnnotation = null; pendingAnnotationAudio = null; editingAnnotation = null },
+            onDismissRequest = {
+                if (annotationText == currentEditAnnot?.text.orEmpty()) {
+                    pendingAnnotation = null; pendingAnnotationAudio = null; editingAnnotation = null
+                }
+            },
             title = { Text(if (pendingAnnotation != null) stringResource(R.string.annot_new_title) else stringResource(R.string.annot_view_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1557,7 +1599,7 @@ fun ReaderScreen(
 
     if (showExportDialog && document != null) {
         val wordCount = annotations.sumOf { it.text.trim().split(Regex("\\s+")).count { word -> word.isNotBlank() } } +
-                        highlights.sumOf { it.text.trim().split(Regex("\\s+")).count { word -> word.isNotBlank() } }
+                        highlights.sumOf { "${it.text} ${it.note}".trim().split(Regex("\\s+")).count { word -> word.isNotBlank() } }
 
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
@@ -1565,7 +1607,7 @@ fun ReaderScreen(
             text = { Text(stringResource(R.string.export_notes_msg, wordCount)) },
             confirmButton = {
                 Button(onClick = {
-                    val mdContent = ExportUtil.toMarkdown(document!!, annotations, highlights)
+                    val mdContent = ExportUtil.toMarkdown(document!!, annotations, highlights, pageOffset)
                     val fileName = ExportUtil.suggestedFileName(document!!)
                     val file = java.io.File(context.cacheDir, fileName)
                     file.writeText(mdContent)
@@ -2728,6 +2770,7 @@ fun PdfPage(
                         undoTrigger = undoTrigger, redoTrigger = redoTrigger,
                         isUndoRedoTarget = isUndoRedoTarget,
                         visualScale = drawScale,
+                        darkPage = readingThemeSpec.isDark,
                         eraserMode = eraserMode,
                         stylusButtonAction = stylusButtonAction,
                         holdToShape = holdToShape,
@@ -2962,6 +3005,7 @@ fun DrawingLayer(
     pageDrawingsJson: String?, undoTrigger: Long, redoTrigger: Long,
     isUndoRedoTarget: Boolean = true,
     visualScale: Float = 1f,
+    darkPage: Boolean = false,
     eraserMode: EraserMode = EraserMode.STROKE,
     stylusButtonAction: String = "ERASER",
     holdToShape: Boolean = true,
@@ -3004,6 +3048,13 @@ fun DrawingLayer(
 
     val stylusPredictor = LocalStylusPredictor.current
     val hapticFeedback = LocalHapticFeedback.current
+
+    // Cor exibida; cache porque o cálculo de contraste rodaria por traço a cada frame.
+    val inkColor: (Color) -> Color = remember(darkPage) {
+        val shown = HashMap<Color, Color>()
+        if (!darkPage) { color -> color }
+        else { color -> shown.getOrPut(color) { Color(ReadingThemeSpec.inkOnDarkPage(color.toArgb())) } }
+    }
 
     val isUndoRedoTargetRef by rememberUpdatedState(isUndoRedoTarget)
     val onAddAnnotationRef by rememberUpdatedState(onAddAnnotation)
@@ -3521,18 +3572,18 @@ fun DrawingLayer(
                     val dimAlpha = if (isDimmed) 0.18f else 1f
                     if (idx in lassoSelectedIndices && lassoDragDelta != Offset.Zero) {
                         translate(left = lassoDragDelta.x, top = lassoDragDelta.y) {
-                            drawDrawnPath(path, alphaMultiplier = dimAlpha, isTapeRevealed = isTapeRevealed)
+                            drawDrawnPath(path, alphaMultiplier = dimAlpha, isTapeRevealed = isTapeRevealed, inkColor = inkColor)
                         }
                     } else {
                         val alphaMult = (if (idx in hitStrokeIndices) 0.25f else 1f) * dimAlpha
-                        drawDrawnPath(path, alphaMultiplier = alphaMult, isTapeRevealed = isTapeRevealed)
+                        drawDrawnPath(path, alphaMultiplier = alphaMult, isTapeRevealed = isTapeRevealed, inkColor = inkColor)
                     }
                 }
                 currentPath?.let { active ->
                     if (predictedTail.isNotEmpty() && active.points.isNotEmpty()) {
-                        drawDrawnPath(active.copy(points = (active.points + predictedTail).toMutableList()))
+                        drawDrawnPath(active.copy(points = (active.points + predictedTail).toMutableList()), inkColor = inkColor)
                     } else {
-                        drawDrawnPath(active)
+                        drawDrawnPath(active, inkColor = inkColor)
                     }
                 }
 
@@ -3724,9 +3775,12 @@ data class DrawnPath(
 fun DrawScope.drawDrawnPath(
     path: DrawnPath,
     alphaMultiplier: Float = 1f,
-    isTapeRevealed: Boolean = false
+    isTapeRevealed: Boolean = false,
+    inkColor: (Color) -> Color = { it }
 ) {
     if (path.points.size < 2) return
+    // Só caneta e lápis: marca-texto e fita são manchas de cor, não precisam de contraste com a página.
+    val pathColor = if (path.tool == Tool.PEN || path.tool == Tool.PENCIL) inkColor(path.color) else path.color
     // widthMultiplier ajusta a espessura base; pressão da caneta continua afetando individualmente cada segmento
     val baseWidth = when (path.tool) {
         Tool.PEN -> 3f
@@ -3766,7 +3820,7 @@ fun DrawScope.drawDrawnPath(
             segPath.quadraticBezierTo(seg.control.x, seg.control.y, seg.end.x, seg.end.y)
             drawPath(
                 path = segPath,
-                color = path.color,
+                color = pathColor,
                 alpha = alpha,
                 style = Stroke(width = baseWidth * pFact, cap = StrokeCap.Round, join = StrokeJoin.Round),
                 blendMode = blend
@@ -3783,7 +3837,7 @@ fun DrawScope.drawDrawnPath(
         val cap = if (path.tool == Tool.TAPE) StrokeCap.Square else StrokeCap.Round
         drawPath(
             path = shapePath,
-            color = if (path.tool == Tool.ERASER) Color.Transparent else path.color,
+            color = if (path.tool == Tool.ERASER) Color.Transparent else pathColor,
             alpha = alpha,
             style = Stroke(width = baseWidth, cap = cap, join = StrokeJoin.Round),
             blendMode = blend
@@ -3977,7 +4031,7 @@ fun HighlightNoteDialog(
     var note by remember(initialNote) { mutableStateOf(initialNote) }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (note == initialNote) onDismiss() },
         title = { Text(stringResource(R.string.highlight_note_title)) },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
