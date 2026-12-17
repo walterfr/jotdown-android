@@ -87,6 +87,8 @@ private val toolButtons = listOf(
  * - Borracha: exibe apenas seletor de espessura + alternador Traço/Pixel.
  * - A espessura é um multiplicador sobre a largura base de cada ferramenta;
  *   a pressão da caneta continua afetando individualmente cada ponto do traço.
+ * - As opções abrem ao tocar na ferramenta e fecham ao escolher uma delas; com a ferramenta
+ *   já ativa, o toque reabre as opções e, com elas abertas, desativa a ferramenta.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -107,6 +109,8 @@ fun ReaderToolsBar(
     onRemovePreset: (String) -> Unit = {},
     tapeRevealAll: Boolean = false,
     onToggleTapeRevealAll: () -> Unit = {},
+    optionsOpen: Boolean,
+    onOptionsOpenChange: (Boolean) -> Unit,
 ) {
     val showPenBox          = activeTool == Tool.PEN || activeTool == Tool.PENCIL || activeTool == Tool.HIGHLIGHTER
     val showColorPicker     = showPenBox || activeTool == Tool.TAPE
@@ -125,7 +129,7 @@ fun ReaderToolsBar(
     ) {
         // ── PenBox (Predefinições rápidas de caneta/lápis/marca-texto) ─────
         AnimatedVisibility(
-            visible = showPenBox,
+            visible = optionsOpen && showPenBox,
             enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
             exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
         ) {
@@ -161,7 +165,7 @@ fun ReaderToolsBar(
                                     shape = RoundedCornerShape(50)
                                 )
                                 .combinedClickable(
-                                    onClick = { onSelectPreset(preset) },
+                                    onClick = { onSelectPreset(preset); onOptionsOpenChange(false) },
                                     onLongClickLabel = stringResource(R.string.common_delete),
                                     onLongClick = { onRemovePreset(preset.id) }
                                 )
@@ -220,7 +224,7 @@ fun ReaderToolsBar(
 
         // ── Seletores de cor e/ou espessura ──────────────────────────────
         AnimatedVisibility(
-            visible = showThicknessPicker,
+            visible = optionsOpen && showThicknessPicker,
             enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
             exit  = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
         ) {
@@ -245,7 +249,7 @@ fun ReaderToolsBar(
                                 ColorDot(
                                     argb       = color,
                                     isSelected = strokeColor == color,
-                                    onClick    = { onColorSelect(color) },
+                                    onClick    = { onColorSelect(color); onOptionsOpenChange(false) },
                                 )
                             }
                             // Botão para cor customizada
@@ -297,7 +301,7 @@ fun ReaderToolsBar(
                                 dotColor   = if (activeTool == Tool.ERASER)
                                                  MaterialTheme.colorScheme.onSurfaceVariant
                                              else Color(strokeColor),
-                                onClick    = { onWidthSelect(multiplier) },
+                                onClick    = { onWidthSelect(multiplier); onOptionsOpenChange(false) },
                             )
                         }
                         // Botão de ajuste fino de espessura
@@ -381,7 +385,7 @@ fun ReaderToolsBar(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(50))
-                                        .selectable(selected, role = Role.RadioButton) { onEraserModeSelect(mode) }
+                                        .selectable(selected, role = Role.RadioButton) { onEraserModeSelect(mode); onOptionsOpenChange(false) }
                                 ) {
                                     Text(
                                         text = stringResource(labelRes),
@@ -422,7 +426,14 @@ fun ReaderToolsBar(
                             icon       = icon,
                             label      = stringResource(labelRes),
                             isSelected = activeTool == tool,
-                            onClick    = { onToolSelect(tool) },
+                            onClick    = {
+                                if (activeTool == tool && showThicknessPicker && !optionsOpen) {
+                                    onOptionsOpenChange(true)
+                                } else {
+                                    onOptionsOpenChange(activeTool != tool)
+                                    onToolSelect(tool)
+                                }
+                            },
                         )
                     }
                 }
@@ -469,7 +480,7 @@ fun ReaderToolsBar(
         if (showCustomColorDialog) {
             CustomColorDialog(
                 initialColor = strokeColor,
-                onColorSelected = { onColorSelect(it); showCustomColorDialog = false },
+                onColorSelected = { onColorSelect(it); showCustomColorDialog = false; onOptionsOpenChange(false) },
                 onDismiss = { showCustomColorDialog = false }
             )
         }
@@ -479,7 +490,7 @@ fun ReaderToolsBar(
                 currentMultiplier = strokeWidthMultiplier,
                 strokeColor = strokeColor,
                 isEraser = activeTool == Tool.ERASER,
-                onWidthSelected = { onWidthSelect(it); showThicknessDialog = false },
+                onWidthSelected = { onWidthSelect(it); showThicknessDialog = false; onOptionsOpenChange(false) },
                 onDismiss = { showThicknessDialog = false }
             )
         }

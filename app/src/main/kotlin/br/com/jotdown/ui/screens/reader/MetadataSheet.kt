@@ -86,31 +86,36 @@ fun MetadataSheet(
     var doiInput by remember { mutableStateOf(document?.doi ?: "") }
     var isbnInput by remember { mutableStateOf(document?.isbn ?: "") }
 
+    // Importar DOI/ISBN regrava o documento: só troca o que a importação mudou, sem apagar o que foi digitado.
+    var loaded by remember { mutableStateOf(document) }
     LaunchedEffect(document) {
         document?.let {
-            if (it.docType.isNotBlank()) docType = it.docType
-            authorLastName = it.authorLastName
-            authorFirstName = it.authorFirstName
-            coAuthors = it.coAuthors
-            title = it.title
-            subtitle = it.subtitle
-            edition = it.edition
-            city = it.city
-            publisher = it.publisher
-            year = it.year
-            journal = it.journal
-            volume = it.volume
-            pages = it.pages
-            url = it.url
-            accessDate = it.accessDate
-            if (it.doi.isNotBlank()) doiInput = it.doi
-            if (it.isbn.isNotBlank()) isbnInput = it.isbn
+            val old = loaded
+            if (it.docType.isNotBlank() && it.docType != old?.docType) docType = it.docType
+            if (it.authorLastName != old?.authorLastName) authorLastName = it.authorLastName
+            if (it.authorFirstName != old?.authorFirstName) authorFirstName = it.authorFirstName
+            if (it.coAuthors != old?.coAuthors) coAuthors = it.coAuthors
+            if (it.title != old?.title) title = it.title
+            if (it.subtitle != old?.subtitle) subtitle = it.subtitle
+            if (it.edition != old?.edition) edition = it.edition
+            if (it.city != old?.city) city = it.city
+            if (it.publisher != old?.publisher) publisher = it.publisher
+            if (it.year != old?.year) year = it.year
+            if (it.journal != old?.journal) journal = it.journal
+            if (it.volume != old?.volume) volume = it.volume
+            if (it.pages != old?.pages) pages = it.pages
+            if (it.url != old?.url) url = it.url
+            if (it.accessDate != old?.accessDate) accessDate = it.accessDate
+            if (it.doi.isNotBlank() && it.doi != old?.doi) doiInput = it.doi
+            if (it.isbn.isNotBlank() && it.isbn != old?.isbn) isbnInput = it.isbn
+            loaded = it
         }
     }
 
     var expandedType by remember { mutableStateOf(false) }
     val typeOptions = listOf("Livro / Monografia", "Cap\u00edtulo de Livro", "Artigo de Peri\u00f3dico", "Trabalho Acad\u00eamico", "Documento Jur\u00eddico")
-    val editableHighlights = remember(highlights) { mutableStateMapOf<Long, String>().apply { highlights.forEach { put(it.id, it.text) } } }
+    // Só as citações editadas: apagar uma ou anotar outra não descarta as edições das demais.
+    val editableHighlights = remember { mutableStateMapOf<Long, String>() }
 
     // 🛡️ MOTOR ABNT & APA 7
     val currentDocEntity = remember(document, docType, authorLastName, authorFirstName, coAuthors, title, subtitle, edition, city, publisher, year, journal, volume, pages, url, accessDate, doiInput, isbnInput) {
@@ -152,7 +157,19 @@ fun MetadataSheet(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    val hasUnsavedChanges = document != null && (
+        currentDocEntity != document.copy(docType = document.docType.ifBlank { "Livro / Monografia" }) ||
+            highlights.any { h -> editableHighlights[h.id]?.let { it != h.text } == true }
+        )
+    var confirmDiscard by remember { mutableStateOf(false) }
+    val requestDismiss = { if (hasUnsavedChanges) confirmDiscard = true else onDismiss() }
+    val saveAndClose = {
+        highlights.forEach { h -> val newText = editableHighlights[h.id]; if (newText != null && newText != h.text) { onUpdateHighlight(h.id, newText) } }
+        onSave(MetadataParams(docType, authorLastName, authorFirstName, title, subtitle, edition, city, publisher, year, journal, volume, pages, url, accessDate, doiInput, isbnInput, coAuthors))
+        onDismiss()
+    }
+
+    Dialog(onDismissRequest = requestDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(modifier = Modifier.fillMaxWidth(0.95f).fillMaxHeight(0.95f), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(modifier = Modifier.fillMaxWidth().background(Color(0xFF1E1B4B)).padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -160,7 +177,7 @@ fun MetadataSheet(
                         Icon(Icons.Default.Folder, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp)); Spacer(modifier = Modifier.width(8.dp))
                         Text(stringResource(R.string.meta_title), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     }
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = Color.White) }
+                    IconButton(onClick = requestDismiss) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = Color.White) }
                 }
 
                 Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -236,7 +253,7 @@ fun MetadataSheet(
                     Spacer(Modifier.height(24.dp))
                     if (highlights.isNotEmpty()) {
                         Text(stringResource(R.string.meta_edit_quotes, highlights.size), color = Color.Gray, fontSize = 12.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.height(8.dp))
-                        highlights.forEachIndexed { index, h -> OutlinedTextField(value = editableHighlights[h.id] ?: "", onValueChange = { editableHighlights[h.id] = it }, label = { Text(stringResource(R.string.meta_quote_label, index + 1, h.page + pageOffset, h.page)) }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), maxLines = 5, trailingIcon = {
+                        highlights.forEachIndexed { index, h -> OutlinedTextField(value = editableHighlights[h.id] ?: h.text, onValueChange = { editableHighlights[h.id] = it }, label = { Text(stringResource(R.string.meta_quote_label, index + 1, h.page + pageOffset, h.page)) }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), maxLines = 5, trailingIcon = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { onEditHighlightNote(h.id) }) { Icon(Icons.Default.EditNote, contentDescription = stringResource(R.string.highlight_note_title), tint = if (h.note.isNotBlank()) Indigo600 else Color.Gray) }
                                 IconButton(onClick = { onDeleteHighlight(h.id) }) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.meta_delete), tint = Color.Red.copy(alpha = 0.8f)) }
@@ -249,11 +266,7 @@ fun MetadataSheet(
                 }
 
                 Column(modifier = Modifier.background(Color(0xFF1E1B4B)).padding(16.dp)) {
-                    Button(onClick = {
-                        highlights.forEach { h -> val newText = editableHighlights[h.id]; if (newText != null && newText != h.text) { onUpdateHighlight(h.id, newText) } }
-                        onSave(MetadataParams(docType, authorLastName, authorFirstName, title, subtitle, edition, city, publisher, year, journal, volume, pages, url, accessDate, doiInput, isbnInput, coAuthors))
-                        onDismiss()
-                    }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5))) { Text(stringResource(R.string.meta_save)) }
+                    Button(onClick = saveAndClose, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5))) { Text(stringResource(R.string.meta_save)) }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                         Button(onClick = { exportFile(context, title, markdownPreview, "pdf") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF450a0a))) { Text(".PDF") }
@@ -266,6 +279,16 @@ fun MetadataSheet(
                     }
                 }
             }
+        }
+        if (confirmDiscard) {
+            AlertDialog(
+                onDismissRequest = { confirmDiscard = false },
+                text = { Text(stringResource(R.string.meta_unsaved_confirm)) },
+                confirmButton = { TextButton(onClick = saveAndClose) { Text(stringResource(R.string.common_save)) } },
+                dismissButton = {
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_discard), color = MaterialTheme.colorScheme.error) }
+                }
+            )
         }
     }
 }

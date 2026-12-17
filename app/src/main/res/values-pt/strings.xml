@@ -565,4 +565,7 @@
     <string name="tip_hold_to_shape">Dica: segure a caneta parada no fim do traço para ajustar linhas e formas.</string>
     <string name="tip_preset_remove">Dica: mantenha uma predefinição pressionada para removê-la.</string>
     <string name="tool_more">Mais ferramentas</string>
+    <string name="msg_restore_newer_backup">backup de versão mais nova. Atualize o app.</string>
+    <string name="meta_unsaved_confirm">Salvar as alterações?</string>
+    <string name="common_discard">Descartar</string>
 </resources>

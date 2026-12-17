@@ -565,4 +565,7 @@
     <string name="tip_hold_to_shape">Tip: hold the pen still at the end of a stroke to straighten lines and shapes.</string>
     <string name="tip_preset_remove">Tip: press and hold a saved preset to remove it.</string>
     <string name="tool_more">More tools</string>
+    <string name="msg_restore_newer_backup">backup from a newer version. Update the app first.</string>
+    <string name="meta_unsaved_confirm">Save the changes?</string>
+    <string name="common_discard">Discard</string>
 </resources>

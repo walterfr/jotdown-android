@@ -344,6 +344,7 @@ fun ReaderScreen(
     var pdfSearchResults by remember { mutableStateOf<List<br.com.jotdown.util.PdfSearchResult>>(emptyList()) }
     var isPdfSearching by remember { mutableStateOf(false) }
     var activeSearchQuery by remember { mutableStateOf("") }
+    var toolOptionsOpen by remember { mutableStateOf(false) }
     var activeSearchHits by remember { mutableStateOf<List<br.com.jotdown.util.PdfSearchResult>>(emptyList()) }
     var activeSearchIndex by remember { mutableIntStateOf(0) }
     var isExportingFlattenedPdf by remember { mutableStateOf(false) }
@@ -585,11 +586,35 @@ fun ReaderScreen(
                             revealedTapeByPage = emptyMap()
                         }
                     },
+                    optionsOpen           = toolOptionsOpen,
+                    onOptionsOpenChange   = { toolOptionsOpen = it },
                 )
             }
         },
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(if (isFullscreen) PaddingValues(0.dp) else padding)) {
+        // O documento passa por trás das barras flutuantes; só o que fica ancorado embaixo respeita a altura delas.
+        val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+        val barHeight = if (isFullscreen) 0.dp else padding.calculateBottomPadding()
+        // Espaço no fim do documento: usa a maior altura já vista, para a página não andar quando as opções fecham.
+        var barSpace by remember { mutableStateOf(0.dp) }
+        SideEffect { if (barHeight > barSpace) barSpace = barHeight }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    if (isFullscreen) PaddingValues(0.dp) else PaddingValues(
+                        start = padding.calculateStartPadding(layoutDirection),
+                        top = padding.calculateTopPadding(),
+                        end = padding.calculateEndPadding(layoutDirection)
+                    )
+                )
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        toolOptionsOpen = false
+                    }
+                }
+        ) {
             val file = pdfFile
             val openError = openErrorRes
             if (openError != null) {
@@ -701,7 +726,8 @@ fun ReaderScreen(
                     },
                     onUndo = { undoTrigger = System.nanoTime() },
                     onRedo = { redoTrigger = System.nanoTime() },
-                    onToggleFullscreen = { isFullscreen = !isFullscreen }
+                    onToggleFullscreen = { isFullscreen = !isFullscreen },
+                    bottomSpace = if (isFullscreen) 0.dp else barSpace
                 )
             } else {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -760,7 +786,7 @@ fun ReaderScreen(
                 val matchingHighs = highlights.filter { it.text.contains(searchQuery, ignoreCase = true) }
 
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                    androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(16.dp)) {
+                    androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + barHeight)) {
                         if (isPdfSearching) {
                             item {
                                 Row(
@@ -928,13 +954,12 @@ fun ReaderScreen(
                 visible = !isFullscreen && numPages > 0,
                 enter = fadeIn() + slideInVertically(initialOffsetY = { it }),
                 exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
-                modifier = Modifier.align(Alignment.BottomCenter)
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = barHeight)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        // A bottomBar do Scaffold já cria espaço suficiente;
-                        // o padding aqui apenas afasta a pílula do limite do conteúdo.
+                        // Afasta a pílula das barras de ferramentas.
                         .padding(bottom = 8.dp, start = 16.dp, end = 16.dp)
                 ) {
                     // Pílula centralizada
@@ -1512,6 +1537,10 @@ fun ReaderScreen(
                     if (currentEditAnnot != null && linkedAudioRec != null) {
                         OutlinedButton(
                             onClick = {
+                                // Ouvir fecha o post-it: guarda antes o texto que estava sendo editado.
+                                if (annotationText.isNotBlank() && annotationText != currentEditAnnot.text) {
+                                    viewModel.updateAnnotation(currentEditAnnot.id, annotationText.trim())
+                                }
                                 seekAndPlayAudio(linkedAudioRec.id, currentEditAnnot.audioTimestampMs)
                                 editingAnnotation = null
                             },
@@ -2089,7 +2118,9 @@ fun PdfViewer(
     revealedTapeByPage: Map<Int, Set<Int>> = emptyMap(),
     onToggleTapeReveal: (page: Int, strokeIdx: Int) -> Unit = { _, _ -> },
     onSeekAudioFromStroke: (audioId: Long, timestampMs: Long) -> Unit = { _, _ -> },
+    bottomSpace: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
+    val bottomSpaceRef by rememberUpdatedState(bottomSpace)
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     val onUndoRef by rememberUpdatedState(onUndo)
@@ -2158,7 +2189,8 @@ fun PdfViewer(
                         val maxY = (size.height * (scale - 1)) / 2
                         offset = Offset(
                             x = (offset.x + pan.x * scale).coerceIn(-maxX, maxX),
-                            y = (offset.y + pan.y * scale).coerceIn(-maxY, maxY)
+                            // Folga extra para trazer o rodapé da página para cima das barras.
+                            y = (offset.y + pan.y * scale).coerceIn(-maxY - bottomSpaceRef.toPx(), maxY)
                         )
                     } else {
                         offset = Offset.Zero
@@ -2204,7 +2236,8 @@ fun PdfViewer(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState(), enabled = isScrollEnabled),
+                        .verticalScroll(rememberScrollState(), enabled = isScrollEnabled)
+                        .padding(bottom = bottomSpace),
                     contentAlignment = Alignment.Center
                 ) {
                     PdfPage(
@@ -2287,7 +2320,7 @@ fun PdfViewer(
                         translationY = offset.y
                     ),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
-                contentPadding = PaddingValues(16.dp)
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomSpace)
             ) {
                 items(numPages) { index ->
                     val pageNumber = index + 1
