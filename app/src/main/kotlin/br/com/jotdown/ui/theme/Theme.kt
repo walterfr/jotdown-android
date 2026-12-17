@@ -31,7 +31,7 @@ private val LightColors = lightColorScheme(
     surface          = Color.White,
     onSurface        = Color(0xFF1E293B),
     surfaceVariant   = Color(0xFFF1F5F9),
-    outline          = Color(0xFFCBD5E1)
+    outline          = Color(0xFF64748B) // também é cor de texto secundário: precisa de contraste
 )
 
 private val DarkColors = darkColorScheme(
@@ -46,7 +46,7 @@ private val DarkColors = darkColorScheme(
     surface          = Slate800,
     onSurface        = Color(0xFFE2E8F0),
     surfaceVariant   = Color(0xFF1E293B),
-    outline          = Color(0xFF334155)
+    outline          = Color(0xFF94A3B8)
 )
 
 @Composable

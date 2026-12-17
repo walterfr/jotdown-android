@@ -2,6 +2,7 @@ package br.com.jotdown.util
 
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import android.util.Log
 import android.widget.Toast
@@ -22,6 +23,9 @@ import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+
+/** The backup comes from a newer app version, whose database this one cannot read. */
+class NewerBackupException(message: String) : Exception(message)
 
 object BackupUtil {
 
@@ -178,6 +182,7 @@ object BackupUtil {
 
     suspend fun getBackupFileForSaving(context: Context): File? = createZipBackupFile(context)
 
+    /** @throws NewerBackupException when the backup was made by a newer app version; the library is left untouched. */
     suspend fun restoreFromZipFile(
         context: Context,
         zipFile: File,
@@ -210,6 +215,8 @@ object BackupUtil {
                     if (ok) onProgress(totalBytes, totalBytes)
                 }
             }
+        } catch (e: NewerBackupException) {
+            throw e
         } catch (e: Exception) {
             Log.e("BackupUtil", "Erro ao restaurar ZIP: ${e.message}")
             false
@@ -252,6 +259,16 @@ object BackupUtil {
                 ?: return false
 
             val application = context.applicationContext as br.com.jotdown.JotdownApplication
+
+            // Room wipes a database newer than the app (fallbackToDestructiveMigration), so refuse it here,
+            // before anything in the current library is replaced.
+            val stagedDb = File(stagedSubdirs.getValue("db"), DB_NAME)
+            if (stagedDb.isFile) {
+                val backupVersion = SQLiteDatabase.openDatabase(stagedDb.path, null, SQLiteDatabase.OPEN_READWRITE).use { it.version }
+                if (backupVersion > application.database.openHelper.readableDatabase.version) {
+                    throw NewerBackupException(context.getString(R.string.msg_restore_newer_backup))
+                }
+            }
             application.database.close()
 
             copyDirectoryContents(stagedSubdirs.getValue("db"), dbDir)

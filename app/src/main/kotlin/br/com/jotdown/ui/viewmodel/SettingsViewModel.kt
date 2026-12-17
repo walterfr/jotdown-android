@@ -530,6 +530,10 @@ class SettingsViewModel(private val application: JotdownApplication) : ViewModel
 
         val restored = try {
             BackupUtil.restoreFromZipFile(application, file)
+        } catch (e: br.com.jotdown.util.NewerBackupException) {
+            _webdavBusy.value = false
+            _webdavStatus.value = application.getString(R.string.msg_restore_error, e.message ?: "")
+            return@launch
         } finally {
             runCatching { file.delete() }
         }

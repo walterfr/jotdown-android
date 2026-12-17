@@ -884,7 +884,9 @@ private fun DocumentCoverCard(
                         }
                     )
                     
-                    IconButton(onClick = onToggleFavorite, modifier = Modifier.align(Alignment.TopStart).padding(4.dp)) { Icon(if (doc.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = stringResource(R.string.lib_favorite), tint = if (doc.isFavorite) Color.Red else Color.DarkGray) }
+                    IconButton(onClick = onToggleFavorite, modifier = Modifier.align(Alignment.TopStart).padding(start = 4.dp)) {
+                        CoverIconBackdrop { Icon(if (doc.isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, contentDescription = stringResource(R.string.lib_favorite), tint = if (doc.isFavorite) Color.Red else Color.DarkGray, modifier = Modifier.size(20.dp)) }
+                    }
 
                     // Reading status badge
                     val statusBadge = when (doc.readingStatus) {
@@ -907,8 +909,10 @@ private fun DocumentCoverCard(
                         )
                     }
 
-                    Box(modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
-                        IconButton(onClick = { expanded = true }, modifier = Modifier.size(32.dp).background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(50))) { Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.common_options), tint = Color.Black, modifier = Modifier.size(20.dp)) }
+                    Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                        IconButton(onClick = { expanded = true }) {
+                            CoverIconBackdrop { Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.common_options), tint = Color.Black, modifier = Modifier.size(20.dp)) }
+                        }
                         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                             if (currentFilter == "Lixo") {
                                 DropdownMenuItem(text = { Text(stringResource(R.string.menu_restore)) }, onClick = { expanded = false; onRestore() })
@@ -976,6 +980,12 @@ private fun DocumentCoverCard(
              Text(dateToShow, fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
         }
     }
+}
+
+/** Fundo claro atrás dos ícones sobre a capa, para aparecerem também em capas escuras. */
+@Composable
+private fun CoverIconBackdrop(icon: @Composable () -> Unit) {
+    Box(Modifier.size(32.dp).background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(50)), contentAlignment = Alignment.Center) { icon() }
 }
 
 @Composable
