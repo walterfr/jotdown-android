@@ -1,0 +1,5 @@
+v3.6.0:
+• Ferramentas PDF no leitor: extrair por intervalo, mesclar PDFs e gerar livretos frente e verso (Folio, Quarto, Octavo, creep e RTL)
+• Exportação Markdown com frontmatter YAML opcional (Obsidian/Zotero/RAG), metadados e DOI
+• Backup: inclui arquivos TXT/MD e recusa backups de versões mais novas
+• Leitura e biblioteca: progresso de leitura, tinta escura legível, dicas e contagem real da lixeira

@@ -1,8 +1,8 @@
 # Jotdown — Release Instructions
 
 ## Version Info
-- **Current version:** 3.5.2
-- **Build Code:** 53
+- **Current version:** 3.6.0
+- **Build Code:** 54
 - **Last release:** December 2026 (GitHub Releases, Play Console `production`, F-Droid)
 - **AAB Path:** `app/build/outputs/bundle/fullRelease/app-full-release.aab`
 - **APKs Path:** `app/build/outputs/apk/{full,foss}/release/app-*.apk`
@@ -15,7 +15,8 @@ From v3.1.23 onwards, the project adopts [Pride Versioning](https://pridever.org
 - **DEFAULT (Minor):** Bump when making normal, expected, routine feature releases.
 - **SHAME (Patch):** Bump when making hotfixes, emergency bug fixes, or corrections too embarrassing to admit.
 
-## Recent Features (3.2.0 – 3.5.2)
+## Recent Features (3.2.0 – 3.6.0)
+- ✅ **v3.6.0:** Ferramentas PDF (extrair por intervalo, mesclar PDFs e gerar livreto/cadernos frente e verso), exportação Markdown com frontmatter YAML (Obsidian/Zotero) e melhorias de leitura, backup e lixeira
 - ✅ **v3.5.2:** Backup mais rápido e confiável no Google Drive/OneDrive (streaming sem recomprimir PDFs, upload resumable e timeouts maiores) com barra de progresso em tempo real (fase, % e MB)
 - ✅ **v3.5.1:** Divisão de PDFs longos com baixo consumo de memória + ajuste individual por página, tag "Para Ler", botão "Esvaziar lixeira" e correção de persistência da página/ordenação
 - ✅ **v3.5.0 (Pro):** Divisão de páginas escaneadas (duas páginas por folha) com prévia do corte, rotação, ordem direita→esquerda e pular capa/páginas simples

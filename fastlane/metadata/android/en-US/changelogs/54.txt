@@ -1,0 +1,5 @@
+v3.6.0:
+• New PDF Tools dialog in Reader: extract pages by range, merge multiple PDFs, and create duplex booklet signatures (Folio, Quarto, Octavo, creep & RTL)
+• Markdown export now supports optional YAML frontmatter (Obsidian/Zotero/RAG) with escaped metadata and clickable DOI link
+• Backup improvements (include TXT/MD files and refuse backups from newer app versions)
+• Reader and library polish: reading progress, legible dark ink, tips, and accurate trash count
