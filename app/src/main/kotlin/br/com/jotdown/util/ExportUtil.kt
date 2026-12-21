@@ -114,6 +114,78 @@ object ExportUtil {
         }
     }
 
+    /** Exporta Markdown estruturado com YAML frontmatter (Obsidian, Zotero, RAG). */
+    fun toStructuredMarkdown(
+        doc: DocumentEntity,
+        annotations: List<AnnotationEntity>,
+        highlights: List<HighlightEntity>,
+        pageOffset: Int = 0,
+    ): String {
+        val exportedIso = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val frontmatter = buildYamlFrontmatter(doc, exportedIso)
+        val rawBody = toMarkdown(doc, annotations, highlights, pageOffset)
+        val doi = doc.doi.trim()
+        val body = if (doi.isNotBlank() && !rawBody.contains(doi)) {
+            val doiUrl = if (doi.startsWith("http://") || doi.startsWith("https://")) doi else "https://doi.org/$doi"
+            val doiLine = "- **DOI:** [$doi]($doiUrl)"
+            val idx = rawBody.indexOf(" via Jotdown")
+            if (idx >= 0) {
+                val lineEnd = rawBody.indexOf('\n', idx)
+                if (lineEnd >= 0) {
+                    rawBody.substring(0, lineEnd + 1) + "$doiLine\n" + rawBody.substring(lineEnd + 1)
+                } else {
+                    "$rawBody\n$doiLine\n"
+                }
+            } else {
+                "$rawBody\n$doiLine\n"
+            }
+        } else {
+            rawBody
+        }
+        return "$frontmatter\n$body"
+    }
+
+    internal fun buildYamlFrontmatter(doc: DocumentEntity, exportedIso: String): String = buildString {
+        appendLine("---")
+        appendLine("title: ${yamlString(doc.title.ifBlank { doc.fileName })}")
+
+        val authors = doc.authors
+        if (authors.isNotEmpty()) {
+            appendLine("authors:")
+            authors.forEach { author ->
+                val formatted = if (author.first.isNotBlank()) "${author.last}, ${author.first}" else author.last
+                appendLine("  - ${yamlString(formatted)}")
+            }
+        }
+
+        if (doc.year.isNotBlank()) appendLine("year: ${yamlString(doc.year.trim())}")
+        if (doc.publisher.isNotBlank()) appendLine("publisher: ${yamlString(doc.publisher.trim())}")
+        if (doc.city.isNotBlank()) appendLine("city: ${yamlString(doc.city.trim())}")
+        if (doc.doi.isNotBlank()) appendLine("doi: ${yamlString(doc.doi.trim())}")
+        if (doc.isbn.isNotBlank()) appendLine("isbn: ${yamlString(doc.isbn.trim())}")
+
+        val tags = doc.labels.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        if (tags.isNotEmpty()) {
+            appendLine("tags:")
+            tags.forEach { tag -> appendLine("  - ${yamlString(tag)}") }
+        }
+
+        if (doc.readingStatus.isNotBlank()) appendLine("status: ${yamlString(doc.readingStatus.trim())}")
+        if (exportedIso.isNotBlank()) appendLine("exported: ${yamlString(exportedIso.trim())}")
+        appendLine("source: Jotdown")
+        appendLine("---")
+    }
+
+    private fun yamlString(value: String): String {
+        val escaped = value
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
+            .replace("\t", "\\t")
+        return "\"$escaped\""
+    }
+
     /** Formata citação em APA 7ª edição */
     fun toApa(doc: DocumentEntity): String = CitationUtil.formatApa(doc)
 

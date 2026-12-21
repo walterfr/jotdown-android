@@ -257,4 +257,119 @@ class ExportUtilTest {
         assertEquals("SobrenomeMuitoLongoD_TituloExtremamenteLongoQueUltr_2025.md", mdName)
         assertEquals("SobrenomeMuitoLongoD_TituloExtremamenteLongoQueUltr_2025.bib", bibName)
     }
+
+    // ── toStructuredMarkdown & buildYamlFrontmatter ──────────────────────────
+
+    @Test
+    fun buildYamlFrontmatter_includesAllPopulatedFieldsAndLists() {
+        val doc = makeDoc(
+            title = "Arquitetura Limpa",
+            authorLastName = "Martin",
+            authorFirstName = "Robert",
+            publisher = "Alta Books",
+            city = "Rio de Janeiro",
+            year = "2019",
+            labels = "engenharia, software, arquitetura",
+        ).copy(
+            coAuthors = "Fowler, Martin; Beck",
+            doi = "10.1000/xyz123",
+            isbn = "978-8550804606",
+            readingStatus = "READING",
+        )
+
+        val yaml = ExportUtil.buildYamlFrontmatter(doc, "2026-12-21")
+
+        assertTrue(yaml.startsWith("---\n"))
+        assertTrue(yaml.trimEnd().endsWith("---"))
+        assertTrue(yaml.contains("title: \"Arquitetura Limpa\""))
+        assertTrue(yaml.contains("authors:\n  - \"Martin, Robert\"\n  - \"Fowler, Martin\"\n  - \"Beck\""))
+        assertTrue(yaml.contains("year: \"2019\""))
+        assertTrue(yaml.contains("publisher: \"Alta Books\""))
+        assertTrue(yaml.contains("city: \"Rio de Janeiro\""))
+        assertTrue(yaml.contains("doi: \"10.1000/xyz123\""))
+        assertTrue(yaml.contains("isbn: \"978-8550804606\""))
+        assertTrue(yaml.contains("tags:\n  - \"engenharia\"\n  - \"software\"\n  - \"arquitetura\""))
+        assertTrue(yaml.contains("status: \"READING\""))
+        assertTrue(yaml.contains("exported: \"2026-12-21\""))
+        assertTrue(yaml.contains("source: Jotdown"))
+    }
+
+    @Test
+    fun buildYamlFrontmatter_escapesQuotesColonsAndBackslashes() {
+        val doc = makeDoc(
+            title = "Design: \"Clean\" \\ Modern",
+            publisher = "O'Reilly: Media",
+            labels = "tag:one, \"quoted\"",
+        )
+
+        val yaml = ExportUtil.buildYamlFrontmatter(doc, "2026-12-21")
+
+        assertTrue(yaml.contains("title: \"Design: \\\"Clean\\\" \\\\ Modern\""))
+        assertTrue(yaml.contains("publisher: \"O'Reilly: Media\""))
+        assertTrue(yaml.contains("  - \"tag:one\""))
+        assertTrue(yaml.contains("  - \"\\\"quoted\\\"\""))
+    }
+
+    @Test
+    fun buildYamlFrontmatter_omitsBlankOptionalFieldsAndFallsBackToFileName() {
+        val doc = makeDoc(
+            fileName = "avulso.pdf",
+            title = "",
+            authorLastName = "",
+            authorFirstName = "",
+            publisher = "",
+            city = "",
+            year = "",
+            labels = " , ",
+        ).copy(
+            doi = "   ",
+            isbn = "",
+            readingStatus = "",
+        )
+
+        val yaml = ExportUtil.buildYamlFrontmatter(doc, "2026-12-21")
+
+        assertTrue(yaml.contains("title: \"avulso.pdf\""))
+        assertFalse(yaml.contains("authors:"))
+        assertFalse(yaml.contains("year:"))
+        assertFalse(yaml.contains("publisher:"))
+        assertFalse(yaml.contains("city:"))
+        assertFalse(yaml.contains("doi:"))
+        assertFalse(yaml.contains("isbn:"))
+        assertFalse(yaml.contains("tags:"))
+        assertFalse(yaml.contains("status:"))
+        assertTrue(yaml.contains("exported: \"2026-12-21\""))
+        assertTrue(yaml.contains("source: Jotdown"))
+    }
+
+    @Test
+    fun toStructuredMarkdown_prependsFrontmatterAddsDoiLinkAndPreservesBody() {
+        val doc = makeDoc(labels = "engenharia, software").copy(doi = "10.1000/xyz123")
+        val highlights = listOf(
+            HighlightEntity(id = 1, documentId = "doc-1", page = 5, text = "Trecho chave", note = "Nota")
+        )
+        val annotations = listOf(
+            AnnotationEntity(id = 1, documentId = "doc-1", page = 2, x = 0f, y = 0f, text = "Post-it", color = Color.Red.toArgb().toString())
+        )
+
+        val md = ExportUtil.toStructuredMarkdown(doc, annotations, highlights, pageOffset = 1)
+
+        assertTrue(md.startsWith("---\n"))
+        assertTrue(md.contains("\n---\n\n# Arquitetura Limpa\n"))
+        assertTrue(md.contains("- **DOI:** [10.1000/xyz123](https://doi.org/10.1000/xyz123)"))
+        assertTrue(md.contains("### Página 6\n\n> Trecho chave\n\nNota\n"))
+        assertTrue(md.contains("- **p. 3** — Post-it"))
+    }
+
+    @Test
+    fun toStructuredMarkdown_blankDoi_omitsDoiLineAndKeepsToMarkdownIntact() {
+        val doc = makeDoc().copy(doi = "")
+
+        val md = ExportUtil.toStructuredMarkdown(doc, emptyList(), emptyList())
+
+        assertFalse(md.contains("- **DOI:**"))
+        assertTrue(md.contains("## Metadados"))
+        assertTrue(md.contains("## Referência ABNT"))
+        assertTrue(md.contains("## Referência APA (7ª ed.)"))
+    }
 }

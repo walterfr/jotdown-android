@@ -61,6 +61,7 @@ fun ReaderTopBar(
     onOpenSplitScreen: () -> Unit = {},
     onSplitPdfClick: (() -> Unit)? = null,
     splitPdfLocked: Boolean = false,
+    onPdfToolsClick: (() -> Unit)? = null,
     windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
 ) {
     var showOverflow by remember { mutableStateOf(false) }
@@ -268,6 +269,13 @@ fun ReaderTopBar(
                                     text = { Text(stringResource(R.string.menu_split_pdf_pages)) },
                                     leadingIcon = { Icon(if (splitPdfLocked) Icons.Default.Lock else Icons.Default.ContentCut, contentDescription = null) },
                                     onClick = { showOverflow = false; onSplitPdfClick() }
+                                )
+                            }
+                            if (onPdfToolsClick != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.menu_pdf_tools)) },
+                                    leadingIcon = { Icon(Icons.Default.AutoStories, contentDescription = null) },
+                                    onClick = { showOverflow = false; onPdfToolsClick() }
                                 )
                             }
                             DropdownMenuItem(

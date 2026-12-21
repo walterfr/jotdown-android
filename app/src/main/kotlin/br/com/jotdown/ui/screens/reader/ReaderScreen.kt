@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -91,6 +92,8 @@ import br.com.jotdown.util.PdfVectorExportUtil
 import br.com.jotdown.util.PenBoxPresetUtil
 import br.com.jotdown.util.ReadingThemeSpec
 import br.com.jotdown.util.Tips
+import br.com.jotdown.util.containsFolded
+import br.com.jotdown.util.joinLines
 import br.com.jotdown.util.ShapeRecognitionUtil
 import br.com.jotdown.util.StrokeGeometryUtil
 import br.com.jotdown.util.StrokeSmoothingUtil
@@ -101,6 +104,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import java.io.File
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 enum class Tool { NONE, SELECT, PEN, PENCIL, HIGHLIGHTER, ERASER, LASSO, TAPE, ANNOTATION, DICTIONARY }
@@ -299,6 +303,7 @@ fun ReaderScreen(
     var showAppearanceDialog by remember { mutableStateOf(false) }
     var showPageGrid by remember { mutableStateOf(false) }
     var showSplitPdfDialog by remember { mutableStateOf(false) }
+    var showPdfToolsDialog by remember { mutableStateOf(false) }
     var showInsertPageDialog by remember { mutableStateOf(false) }
     var isInsertingPage by remember { mutableStateOf(false) }
     var pdfReloadVersion by remember { mutableIntStateOf(0) }
@@ -315,6 +320,23 @@ fun ReaderScreen(
     var annotationText    by remember { mutableStateOf("") }
 
     var scrollToPage by remember { mutableIntStateOf(0) }
+    // Página de onde a pessoa saltou (0 = nenhuma) e aonde o último salto levou.
+    var returnPage by rememberSaveable(docId) { mutableIntStateOf(0) }
+    var landedPage by rememberSaveable(docId) { mutableIntStateOf(0) }
+    LaunchedEffect(currentPage) { if (currentPage == returnPage) returnPage = 0 }
+    fun markJump(from: Int, to: Int) {
+        // Saltos em sequência (resultados da busca) voltam ao ponto onde começaram.
+        val stillHopping = returnPage != 0 && abs(from - landedPage) <= 1
+        if (!stillHopping && abs(to - from) > 1) returnPage = from
+        landedPage = to
+    }
+    fun jumpTo(page: Int) {
+        markJump(if (scrollToPage != 0) scrollToPage else currentPage, page)
+        scrollToPage = page
+    }
+    // Página em que o arraste da barra começou; o arraste inteiro conta como um salto só.
+    var sliderFrom by remember { mutableIntStateOf(0) }
+    var sliderTo by remember { mutableIntStateOf(0) }
     
     var pageOffset by remember(docId) { mutableIntStateOf(if (docId.isNotBlank()) prefs.getInt("page_offset_$docId", 0) else 0) }
     var showOffsetDialog by remember { mutableStateOf(false) }
@@ -514,6 +536,9 @@ fun ReaderScreen(
                         }
                     } else null,
                     splitPdfLocked = !isPro,
+                    onPdfToolsClick = if (pdfFile?.name?.endsWith(".pdf", ignoreCase = true) == true) {
+                        { showPdfToolsDialog = true }
+                    } else null,
                     windowInsets = if (hasTopTabsBar) {
                         TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal)
                     } else {
@@ -782,8 +807,8 @@ fun ReaderScreen(
                 visible = isSearchActive && searchQuery.isNotBlank(),
                 enter = fadeIn(), exit = fadeOut()
             ) {
-                val matchingAnns = annotations.filter { it.text.contains(searchQuery, ignoreCase = true) }
-                val matchingHighs = highlights.filter { it.text.contains(searchQuery, ignoreCase = true) }
+                val matchingAnns = annotations.filter { it.text.containsFolded(searchQuery) }
+                val matchingHighs = highlights.filter { it.text.containsFolded(searchQuery) }
 
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
                     androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + barHeight)) {
@@ -818,7 +843,7 @@ fun ReaderScreen(
                                         activeSearchQuery = searchQuery.trim()
                                         activeSearchHits = pdfSearchResults
                                         activeSearchIndex = i
-                                        scrollToPage = res.page
+                                        jumpTo(res.page)
                                         isSearchActive = false
                                         searchQuery = ""
                                     },
@@ -837,7 +862,7 @@ fun ReaderScreen(
                             items(matchingAnns.size) { i ->
                                 val a = matchingAnns[i]
                                 Card(
-                                    onClick = { scrollToPage = a.page; isSearchActive = false; searchQuery = "" },
+                                    onClick = { jumpTo(a.page); isSearchActive = false; searchQuery = "" },
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                                 ) {
@@ -853,7 +878,7 @@ fun ReaderScreen(
                             items(matchingHighs.size) { i ->
                                 val h = matchingHighs[i]
                                 Card(
-                                    onClick = { scrollToPage = h.page; isSearchActive = false; searchQuery = "" },
+                                    onClick = { jumpTo(h.page); isSearchActive = false; searchQuery = "" },
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                                 ) {
@@ -884,7 +909,7 @@ fun ReaderScreen(
                             onClick = {
                                 val prev = if (activeSearchIndex > 0) activeSearchIndex - 1 else activeSearchHits.lastIndex
                                 activeSearchIndex = prev
-                                scrollToPage = activeSearchHits[prev].page
+                                jumpTo(activeSearchHits[prev].page)
                             },
                             modifier = Modifier.size(34.dp)
                         ) {
@@ -904,7 +929,7 @@ fun ReaderScreen(
                             onClick = {
                                 val next = if (activeSearchIndex < activeSearchHits.lastIndex) activeSearchIndex + 1 else 0
                                 activeSearchIndex = next
-                                scrollToPage = activeSearchHits[next].page
+                                jumpTo(activeSearchHits[next].page)
                             },
                             modifier = Modifier.size(34.dp)
                         ) {
@@ -956,40 +981,70 @@ fun ReaderScreen(
                 exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = barHeight)
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // Afasta a pílula das barras de ferramentas.
-                        .padding(bottom = 8.dp, start = 16.dp, end = 16.dp)
-                ) {
-                    // Pílula centralizada
-                    Surface(
-                        onClick = { showOffsetDialog = true },
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.9f),
-                        modifier = Modifier.align(Alignment.Center)
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (returnPage != 0) {
+                        Surface(
+                            shape = RoundedCornerShape(24.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            shadowElevation = 4.dp,
+                            modifier = Modifier.padding(bottom = 8.dp)
                         ) {
-                            Text(stringResource(R.string.reader_pdf_page_of, currentPage, numPages), color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.7f), fontSize = 10.sp)
-                            Text(stringResource(R.string.reader_doc_page_of, currentPage + pageOffset, numPages), color = MaterialTheme.colorScheme.inverseOnSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(
+                                    onClick = { scrollToPage = returnPage; returnPage = 0 },
+                                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary)
+                                ) {
+                                    Text(stringResource(R.string.reader_return_to_page, returnPage + pageOffset), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                                IconButton(onClick = { returnPage = 0 }) {
+                                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close), tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+                                }
+                            }
                         }
                     }
-
-                    // Slider ancorado à direita
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.5f),
-                        modifier = Modifier.align(Alignment.CenterEnd)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            // Afasta a pílula das barras de ferramentas.
+                            .padding(bottom = 8.dp, start = 16.dp, end = 16.dp)
                     ) {
-                        Slider(
-                            value = currentPage.toFloat(),
-                            onValueChange = { scrollToPage = it.toInt() },
-                            valueRange = 1f..numPages.toFloat(),
-                            modifier = Modifier.width(130.dp).padding(horizontal = 12.dp)
-                        )
+                        // Pílula centralizada
+                        Surface(
+                            onClick = { showOffsetDialog = true },
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.9f),
+                            modifier = Modifier.align(Alignment.Center)
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                            ) {
+                                Text(stringResource(R.string.reader_pdf_page_of, currentPage, numPages), color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.7f), fontSize = 10.sp)
+                                Text(stringResource(R.string.reader_doc_page_of, currentPage + pageOffset, numPages), color = MaterialTheme.colorScheme.inverseOnSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+
+                        // Slider ancorado à direita
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.5f),
+                            modifier = Modifier.align(Alignment.CenterEnd)
+                        ) {
+                            Slider(
+                                value = currentPage.toFloat(),
+                                onValueChange = {
+                                    if (sliderFrom == 0) { sliderFrom = currentPage; sliderTo = currentPage }
+                                    // Repetir a mesma página deixava o salto pendente e congelava o contador.
+                                    if (it.toInt() != sliderTo) { sliderTo = it.toInt(); scrollToPage = sliderTo }
+                                },
+                                onValueChangeFinished = {
+                                    if (sliderFrom != 0) markJump(sliderFrom, sliderTo)
+                                    sliderFrom = 0
+                                },
+                                valueRange = 1f..numPages.toFloat(),
+                                modifier = Modifier.width(130.dp).padding(horizontal = 12.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -1057,7 +1112,7 @@ fun ReaderScreen(
             pageOffset = pageOffset,
             onDismiss = { showAnnotations = false },
             onDelete = { id -> viewModel.deleteAnnotation(id) },
-            onGoToPage = { page -> viewModel.setCurrentPage(page); scrollToPage = page }
+            onGoToPage = { page -> jumpTo(page) }
         )
     }
 
@@ -1629,14 +1684,38 @@ fun ReaderScreen(
     if (showExportDialog && document != null) {
         val wordCount = annotations.sumOf { it.text.trim().split(Regex("\\s+")).count { word -> word.isNotBlank() } } +
                         highlights.sumOf { "${it.text} ${it.note}".trim().split(Regex("\\s+")).count { word -> word.isNotBlank() } }
+        var includeYamlFrontmatter by remember { mutableStateOf(true) }
 
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
             title = { Text(stringResource(R.string.export_notes_title)) },
-            text = { Text(stringResource(R.string.export_notes_msg, wordCount)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.export_notes_msg, wordCount))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { includeYamlFrontmatter = !includeYamlFrontmatter },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = includeYamlFrontmatter,
+                            onCheckedChange = { includeYamlFrontmatter = it }
+                        )
+                        Text(
+                            text = stringResource(R.string.export_markdown_yaml_option),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            },
             confirmButton = {
                 Button(onClick = {
-                    val mdContent = ExportUtil.toMarkdown(document!!, annotations, highlights, pageOffset)
+                    val mdContent = if (includeYamlFrontmatter) {
+                        ExportUtil.toStructuredMarkdown(document!!, annotations, highlights, pageOffset)
+                    } else {
+                        ExportUtil.toMarkdown(document!!, annotations, highlights, pageOffset)
+                    }
                     val fileName = ExportUtil.suggestedFileName(document!!)
                     val file = java.io.File(context.cacheDir, fileName)
                     file.writeText(mdContent)
@@ -1697,7 +1776,7 @@ fun ReaderScreen(
                     } else {
                         LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                             items(pdfBookmarks.size) { i ->
-                                BookmarkItem(bookmark = pdfBookmarks[i], depth = 0, onPageSelected = { p -> scrollToPage = p; showOutline = false })
+                                BookmarkItem(bookmark = pdfBookmarks[i], depth = 0, onPageSelected = { p -> jumpTo(p); showOutline = false })
                             }
                         }
                     }
@@ -1713,7 +1792,7 @@ fun ReaderScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { scrollToPage = bm.page; showOutline = false }
+                                        .clickable { jumpTo(bm.page); showOutline = false }
                                         .padding(vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
@@ -1808,7 +1887,7 @@ fun ReaderScreen(
             pdfRenderer = pdfRenderer,
             renderMutex = renderMutex,
             isInsertingPage = isInsertingPage,
-            onSelectPage = { p -> scrollToPage = p },
+            onSelectPage = { p -> jumpTo(p) },
             onInsertPageClick = { showInsertPageDialog = true },
             onDismiss = { showPageGrid = false }
         )
@@ -1837,6 +1916,7 @@ fun ReaderScreen(
                         viewModel.shiftPagesAfterInsert(afterPage)
                         PdfTextLayerUtil.invalidateFile(file)
                         pdfBookmarks = emptyList()
+                        if (returnPage > afterPage) returnPage++
                         scrollToPage = afterPage + 1
                         Toast.makeText(context, context.getString(R.string.page_insert_success), Toast.LENGTH_SHORT).show()
                     } else {
@@ -1899,6 +1979,31 @@ fun ReaderScreen(
                     context.getString(R.string.split_pdf_success, stats.inputPages, stats.outputPages),
                     Toast.LENGTH_SHORT
                 ).show()
+                onOpenDocument(newDocId)
+            }
+        )
+    }
+
+    if (showPdfToolsDialog && pdfFile != null && document != null) {
+        val currentPdf = pdfFile!!
+        val currentDoc = document!!
+        val app = context.applicationContext as br.com.jotdown.JotdownApplication
+        val otherPdfDocs = remember(allDocuments, docId) {
+            allDocuments.filter {
+                it.id != docId && !it.isTrashed &&
+                    it.fileName.endsWith(".pdf", ignoreCase = true)
+            }
+        }
+        PdfToolsDialog(
+            sourceDoc = currentDoc,
+            pdfFile = currentPdf,
+            totalPages = numPages,
+            otherPdfDocs = otherPdfDocs,
+            repository = app.repository,
+            onDismiss = { showPdfToolsDialog = false },
+            onGenerated = { newDocId, msg ->
+                showPdfToolsDialog = false
+                Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 onOpenDocument(newDocId)
             }
         )
@@ -2589,7 +2694,7 @@ fun PdfPage(
                                         onSuccess = { ocrText ->
                                             try {
                                                 if (ocrText.isNotBlank()) {
-                                                    onExtracted(ocrText, fallbackRects)
+                                                    onExtracted(joinLines(ocrText.lines()), fallbackRects)
                                                 }
                                             } finally {
                                                 crop.recycle()
