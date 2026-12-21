@@ -287,7 +287,7 @@ object PdfTextLayerUtil {
         lines.forEach { line -> line.sortBy { it.rect.left } }
         lines.sortBy { line -> line.map { (it.rect.top + it.rect.bottom) * 0.5f }.average() }
 
-        val joinedText = lines.flatten().joinToString(" ") { it.text }
+        val joinedText = joinLines(lines.map { line -> line.joinToString(" ") { it.text } })
         val lineRects = mergeLineRects(matched.map { it.rect })
         return TextSelectionExtraction(joinedText, lineRects)
     }
@@ -339,7 +339,7 @@ object PdfTextLayerUtil {
     }
 
     fun findMatchRects(words: List<PdfWordBox>, query: String): List<NormRect> {
-        val q = query.trim()
+        val q = foldQuery(query)
         if (q.isEmpty() || words.isEmpty()) return emptyList()
 
         data class WordSpan(val start: Int, val end: Int, val rect: NormRect)
@@ -348,28 +348,23 @@ object PdfTextLayerUtil {
         val spans = ArrayList<WordSpan>(words.size)
         for (w in words) {
             if (w.text.isEmpty()) continue
-            if (sb.isNotEmpty()) sb.append(' ')
+            spans.lastOrNull()?.rect?.let { prev ->
+                val sameLine = w.rect.top < prev.bottom && w.rect.bottom > prev.top && w.rect.left >= prev.left
+                sb.append(if (sameLine) ' ' else '\n')
+            }
             val start = sb.length
             sb.append(w.text)
             val end = sb.length
             spans.add(WordSpan(start, end, w.rect))
         }
 
-        val fullText = sb.toString()
-        if (fullText.length < q.length) return emptyList()
-
         val hitRects = mutableListOf<NormRect>()
-        var searchFrom = 0
-        while (searchFrom <= fullText.length - q.length) {
-            val foundIdx = fullText.indexOf(q, searchFrom, ignoreCase = true)
-            if (foundIdx == -1) break
-            val matchEnd = foundIdx + q.length
+        for (hit in FoldedText(sb.toString()).find(q)) {
             for (span in spans) {
-                if (span.start < matchEnd && span.end > foundIdx) {
+                if (span.start <= hit.last && span.end > hit.first) {
                     hitRects.add(span.rect)
                 }
             }
-            searchFrom = foundIdx + q.length.coerceAtLeast(1)
         }
         return mergeLineRects(hitRects)
     }

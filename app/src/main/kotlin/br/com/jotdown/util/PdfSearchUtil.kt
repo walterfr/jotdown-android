@@ -19,7 +19,8 @@ object PdfSearchUtil {
         maxResults: Int = 60
     ): List<PdfSearchResult> = withContext(Dispatchers.IO) {
         val trimmed = query.trim()
-        if (trimmed.length < 3 || !pdfFile.exists()) return@withContext emptyList()
+        val folded = foldQuery(trimmed)
+        if (trimmed.length < 3 || folded.isEmpty() || !pdfFile.exists()) return@withContext emptyList()
 
         val results = mutableListOf<PdfSearchResult>()
         var pdDoc: PDDocument? = null
@@ -38,18 +39,15 @@ object PdfSearchUtil {
                     ""
                 }
                 if (pageText.isNotBlank()) {
-                    var startIndex = 0
-                    while (startIndex < pageText.length && results.size < maxResults) {
-                        val foundIndex = pageText.indexOf(trimmed, startIndex, ignoreCase = true)
-                        if (foundIndex == -1) break
+                    for (hit in FoldedText(pageText).find(folded)) {
+                        if (results.size >= maxResults) break
 
-                        val snippetStart = (foundIndex - 35).coerceAtLeast(0)
-                        val snippetEnd = (foundIndex + trimmed.length + 35).coerceAtMost(pageText.length)
-                        val rawSnippet = pageText.substring(snippetStart, snippetEnd).replace("[\r\n\t]+".toRegex(), " ").trim()
+                        val snippetStart = (hit.first - 35).coerceAtLeast(0)
+                        val snippetEnd = (hit.last + 1 + 35).coerceAtMost(pageText.length)
+                        val rawSnippet = joinLines(pageText.substring(snippetStart, snippetEnd).lines()).replace('\t', ' ')
                         val snippet = "${if (snippetStart > 0) "…" else ""}$rawSnippet${if (snippetEnd < pageText.length) "…" else ""}"
 
                         results.add(PdfSearchResult(page = p, snippet = snippet))
-                        startIndex = foundIndex + trimmed.length
                     }
                 }
             }
