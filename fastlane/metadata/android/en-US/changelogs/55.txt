@@ -1,0 +1,6 @@
+v3.7.0:
+• New pen tip profiles: Ballpoint and Fountain pen (pressure + angled nib taper)
+• Markdown callouts in notes (> [!NOTE], [!QUOTE], [!TIP], [!QUESTION], [!WARNING])
+• Clickable DOI link in document metadata sheet
+• Faceted library search (status:, tag:, author:, type: with accent-insensitive matching)
+• Hover / long-press tooltips on all reader top and bottom toolbar buttons

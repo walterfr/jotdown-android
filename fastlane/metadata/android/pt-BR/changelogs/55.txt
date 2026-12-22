@@ -1,0 +1,6 @@
+v3.7.0:
+• Novos perfis de ponta: Esferográfica e Tinteiro (variação por pressão e ângulo da pena)
+• Callouts Markdown nas fichas (> [!NOTE], [!QUOTE], [!TIP], [!QUESTION], [!WARNING])
+• Link clicável de DOI nos metadados do documento
+• Busca facetada na biblioteca (status:, tag:, author:, type: sem diferenciar acentos)
+• Tooltips ao repousar a caneta/mouse em todos os botões das barras do leitor

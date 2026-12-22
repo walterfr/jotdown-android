@@ -23,8 +23,8 @@ android {
         applicationId 'br.com.jotdown'
         minSdk 26
         targetSdk 36
-        versionCode 54
-        versionName '3.6.0'
+        versionCode 55
+        versionName '3.7.0'
 
         // AppAuth (OneDrive sign-in) redirect: <applicationId>://auth, registered in Entra.
         manifestPlaceholders = [appAuthRedirectScheme: 'br.com.jotdown']

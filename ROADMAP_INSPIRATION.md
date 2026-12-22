@@ -77,10 +77,10 @@ Registro conciso de ideias inspiradas em **Fluster**, **Quire / Bookbinder Studi
 | 1 | Exportação Markdown com YAML frontmatter (RAG/Obsidian/Zotero) | Fluster | Implementado (`v3.6.0`) | Baixo–Médio | `FOSS + Full` | `app/src/main/kotlin/br/com/jotdown/util/ExportUtil.kt` |
 | 2 | Mesclar/dividir PDFs por intervalo de páginas | Quire / Bookbinder Studio | Implementado (`v3.6.0`) | Baixo–Médio | `FOSS + Full` | `app/src/main/kotlin/br/com/jotdown/util/PdfRangeMergeUtil.kt` |
 | 3 | Imposição de livreto/cadernos (Folio/Quarto/Octavo + *creep*) | Quire / Bookbinder Studio | Implementado (`v3.6.0`) | Médio | `FOSS + Full` | `app/src/main/kotlin/br/com/jotdown/util/PdfBookletUtil.kt` |
-| 4 | Perfis de ponta de caneta (Esferográfica vs Tinteiro) | InkStead | Em implementação | Baixo | `FOSS + Full` | `StrokeSmoothingUtil.kt`, `ReaderScreen.kt`, `ReaderToolsBar.kt` |
-| 5 | Callouts Markdown e blocos estruturados | Fluster | Backlog | Baixo | `FOSS + Full` | `app/src/main/kotlin/br/com/jotdown/ui/screens/reader/AnnotationSheet.kt` |
-| 6 | Vínculos bidirecionais nota ↔ DOI/página | Fluster | Backlog | Médio | `FOSS + Full` | `AnnotationSheet.kt`, camada de dados/busca |
-| 7 | Filtros facetados/estruturados na busca global | Fluster | Backlog | Médio | `FOSS + Full` | Tela de busca global / repositório |
+| 4 | Perfis de ponta de caneta (Esferográfica vs Tinteiro) | InkStead | Implementado (`v3.7.0`) | Baixo | `FOSS + Full` | `StrokeSmoothingUtil.kt`, `ReaderScreen.kt`, `ReaderToolsBar.kt` |
+| 5 | Callouts Markdown e blocos estruturados | Fluster | Implementado (`v3.7.0`) | Baixo | `FOSS + Full` | `app/src/main/kotlin/br/com/jotdown/ui/screens/reader/AnnotationSheet.kt` |
+| 6 | Vínculos bidirecionais nota ↔ DOI/página | Fluster | Implementado (`v3.7.0` — link DOI + util) | Médio | `FOSS + Full` | `NoteLinkUtil.kt`, `MetadataSheet.kt` |
+| 7 | Filtros facetados/estruturados na busca global | Fluster | Implementado (`v3.7.0` — sem `year` no summary) | Médio | `FOSS + Full` | `LibrarySearchFilterUtil.kt`, `LibraryViewModel.kt` |
 | 8 | Utilitários em lote: escala de cinza + *auto-crop* | Quire / Bookbinder Studio | Backlog | Médio | `Pro / Full` | `PdfBookletUtil.kt` / novo helper PDF |
 | 9 | Rascunho manuscrito rápido anexado ao contexto da nota | Fluster | Backlog | Médio–Alto | `Pro / Full` | `AnnotationSheet.kt`, canvas de anotação |
 | 10 | Importação de `.epub` e `.docx` | Quire / Bookbinder Studio / InkStead | Backlog | Alto | `Pro / Full` | `app/src/main/kotlin/br/com/jotdown/ui/screens/reader/TextReader.kt` |
@@ -90,4 +90,4 @@ Registro conciso de ideias inspiradas em **Fluster**, **Quire / Bookbinder Studi
 
 ---
 
-*Itens 1–3 entregues na `v3.6.0`. Item 4 em implementação agora; demais itens permanecem em `Backlog`.*
+*Itens 1–3 entregues na `v3.6.0`. Itens 4–7 entregues na `v3.7.0`; demais itens permanecem em `Backlog`.*
