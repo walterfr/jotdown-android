@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import br.com.jotdown.R
 import br.com.jotdown.util.ColorNameUtil
 import br.com.jotdown.util.PenBoxPresetUtil
+import br.com.jotdown.util.PenTipProfile
 import kotlinx.coroutines.launch
 
 // Paleta de cores das ferramentas de desenho
@@ -103,6 +104,8 @@ fun ReaderToolsBar(
     onRedo: () -> Unit,
     eraserMode: EraserMode = EraserMode.STROKE,
     onEraserModeSelect: (EraserMode) -> Unit = {},
+    penTipProfile: PenTipProfile = PenTipProfile.BALLPOINT,
+    onPenTipProfileSelect: (PenTipProfile) -> Unit = {},
     penPresets: List<PenBoxPresetUtil.PenPreset> = emptyList(),
     onSelectPreset: (PenBoxPresetUtil.PenPreset) -> Unit = {},
     onAddCurrentPreset: () -> Unit = {},
@@ -326,6 +329,42 @@ fun ReaderToolsBar(
                                 modifier = Modifier.size(16.dp),
                                 tint = if (isCustomWidth) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                }
+
+                if (activeTool == Tool.PEN) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        tonalElevation = 6.dp,
+                        shadowElevation = 6.dp
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(
+                                PenTipProfile.BALLPOINT to R.string.pen_tip_ballpoint,
+                                PenTipProfile.FOUNTAIN to R.string.pen_tip_fountain
+                            ).forEach { (profile, labelRes) ->
+                                val selected = penTipProfile == profile
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable { onPenTipProfileSelect(profile) }
+                                ) {
+                                    Text(
+                                        text = stringResource(labelRes),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

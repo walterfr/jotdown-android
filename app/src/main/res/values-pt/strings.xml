@@ -595,4 +595,6 @@
     <string name="pdf_tools_merge_success">%1$d PDFs mesclados (%2$d páginas)</string>
     <string name="pdf_tools_booklet_success">Livreto gerado: %1$d folha(s) frente e verso</string>
     <string name="pdf_tools_error_generic">Não foi possível processar o PDF.</string>
+    <string name="pen_tip_ballpoint">Esferográfica</string>
+    <string name="pen_tip_fountain">Tinteiro</string>
 </resources>

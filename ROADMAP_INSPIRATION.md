@@ -1,6 +1,6 @@
 # Jotdown — Roadmap de Inspiração Externa
 
-Registro conciso de ideias inspiradas em **Fluster**, **Quire** e **Bookbinder Studio** avaliadas para evolução do Jotdown.
+Registro conciso de ideias inspiradas em **Fluster**, **Quire / Bookbinder Studio** e **InkStead** avaliadas para evolução do Jotdown.
 
 > [!NOTE]
 > **`github.com/TheGobbo/quire` e `bookbinder.party/studio` são o mesmo projeto.**
@@ -52,21 +52,42 @@ Registro conciso de ideias inspiradas em **Fluster**, **Quire** e **Bookbinder S
 
 ---
 
-## 3. Tabela Priorizada de Implementação
+## 3. InkStead (`github.com/alhammadialihameed/InkStead`)
 
-| Prioridade | Item | Origem | Status | Esforço | Flavor sugerido | Arquivos-alvo |
-|---:|---|---|---|---|---|---|
-| 1 | Exportação Markdown com YAML frontmatter (RAG/Obsidian/Zotero) | Fluster | Em progresso — utilitário core | Baixo–Médio | `FOSS + Full` | `app/src/main/kotlin/br/com/jotdown/util/ExportUtil.kt` |
-| 2 | Mesclar/dividir PDFs por intervalo de páginas | Quire / Bookbinder Studio | Em progresso — utilitário core | Baixo–Médio | `FOSS + Full` | `app/src/main/kotlin/br/com/jotdown/util/PdfRangeMergeUtil.kt` |
-| 3 | Imposição de livreto/cadernos (Folio/Quarto/Octavo + *creep*) | Quire / Bookbinder Studio | Em progresso — utilitário core | Médio | `Pro / Full` | `app/src/main/kotlin/br/com/jotdown/util/PdfBookletUtil.kt` |
-| 4 | Callouts Markdown e blocos estruturados | Fluster | Backlog | Baixo | `FOSS + Full` | `app/src/main/kotlin/br/com/jotdown/ui/screens/reader/AnnotationSheet.kt` |
-| 5 | Vínculos bidirecionais nota ↔ DOI/página | Fluster | Backlog | Médio | `FOSS + Full` | `AnnotationSheet.kt`, camada de dados/busca |
-| 6 | Filtros facetados/estruturados na busca global | Fluster | Backlog | Médio | `FOSS + Full` | Tela de busca global / repositório |
-| 7 | Utilitários em lote: escala de cinza + *auto-crop* | Quire / Bookbinder Studio | Backlog | Médio | `Pro / Full` | `PdfBookletUtil.kt` / novo helper PDF |
-| 8 | Rascunho manuscrito rápido anexado ao contexto da nota | Fluster | Backlog | Médio–Alto | `Pro / Full` | `AnnotationSheet.kt`, canvas de anotação |
-| 9 | Importação de `.epub` e `.docx` | Quire / Bookbinder Studio | Backlog | Alto | `Pro / Full` | `app/src/main/kotlin/br/com/jotdown/ui/screens/reader/TextReader.kt` |
-| 10 | Diretriz *local-first* nas novas ferramentas de PDF/exportação | Quire / Bookbinder Studio | Backlog | Baixo (transversal) | `FOSS + Full` | Transversal |
+### O que o Jotdown já tem
+- Anotações manuscritas em PDF/margens, traço Bézier suave (`StrokeSmoothingUtil.kt`), predição de stylus (`StylusMotionPredictor.kt`), formas (`ShapeRecognitionUtil.kt`), borracha e laço.
+- Leitor e notas Markdown locais (`TextReader.kt`) + exportação com frontmatter YAML (`ExportUtil.kt`).
+- Armazenamento *local-first* e sincronização *self-hosted* via WebDAV (`WebDavSyncUtil.kt`).
+
+### O que adotar
+- **Perfis de ponta de caneta (Esferográfica vs Tinteiro)** em `StrokeSmoothingUtil.kt` (priorizado agora).
+- **`[[wikilinks]]` entre notas/fichas e documentos** (ex.: `[[doc#p12]]`) — avaliar depois.
+- **Suporte nativo a `.epub` (leitura + anotação)** — avaliar depois (converge com item do Quire/Bookbinder Studio).
+- **Notas Markdown como arquivos locais abertos + tarefas (`- [ ]`)** em pasta sincronizada (Syncthing/Obsidian) — avaliar depois.
+
+### Explicitamente fora de escopo
+- Core compartilhado em Rust (só compensaria em port multiplataforma iOS/iPadOS/Desktop).
 
 ---
 
-*Status `Em progresso — utilitário core` indica os três utilitários prioritários atualmente em construção. Os demais itens permanecem em `Backlog`.*
+## 4. Tabela Priorizada de Implementação
+
+| Prioridade | Item | Origem | Status | Esforço | Flavor sugerido | Arquivos-alvo |
+|---:|---|---|---|---|---|---|
+| 1 | Exportação Markdown com YAML frontmatter (RAG/Obsidian/Zotero) | Fluster | Implementado (`v3.6.0`) | Baixo–Médio | `FOSS + Full` | `app/src/main/kotlin/br/com/jotdown/util/ExportUtil.kt` |
+| 2 | Mesclar/dividir PDFs por intervalo de páginas | Quire / Bookbinder Studio | Implementado (`v3.6.0`) | Baixo–Médio | `FOSS + Full` | `app/src/main/kotlin/br/com/jotdown/util/PdfRangeMergeUtil.kt` |
+| 3 | Imposição de livreto/cadernos (Folio/Quarto/Octavo + *creep*) | Quire / Bookbinder Studio | Implementado (`v3.6.0`) | Médio | `FOSS + Full` | `app/src/main/kotlin/br/com/jotdown/util/PdfBookletUtil.kt` |
+| 4 | Perfis de ponta de caneta (Esferográfica vs Tinteiro) | InkStead | Em implementação | Baixo | `FOSS + Full` | `StrokeSmoothingUtil.kt`, `ReaderScreen.kt`, `ReaderToolsBar.kt` |
+| 5 | Callouts Markdown e blocos estruturados | Fluster | Backlog | Baixo | `FOSS + Full` | `app/src/main/kotlin/br/com/jotdown/ui/screens/reader/AnnotationSheet.kt` |
+| 6 | Vínculos bidirecionais nota ↔ DOI/página | Fluster | Backlog | Médio | `FOSS + Full` | `AnnotationSheet.kt`, camada de dados/busca |
+| 7 | Filtros facetados/estruturados na busca global | Fluster | Backlog | Médio | `FOSS + Full` | Tela de busca global / repositório |
+| 8 | Utilitários em lote: escala de cinza + *auto-crop* | Quire / Bookbinder Studio | Backlog | Médio | `Pro / Full` | `PdfBookletUtil.kt` / novo helper PDF |
+| 9 | Rascunho manuscrito rápido anexado ao contexto da nota | Fluster | Backlog | Médio–Alto | `Pro / Full` | `AnnotationSheet.kt`, canvas de anotação |
+| 10 | Importação de `.epub` e `.docx` | Quire / Bookbinder Studio / InkStead | Backlog | Alto | `Pro / Full` | `app/src/main/kotlin/br/com/jotdown/ui/screens/reader/TextReader.kt` |
+| 11 | `[[wikilinks]]` entre notas/fichas e páginas | InkStead | Backlog (avaliar depois) | Médio | `FOSS + Full` | `AnnotationSheet.kt`, `TextReader.kt` |
+| 12 | Notas Markdown em pasta aberta + tarefas (`- [ ]`) | InkStead | Backlog (avaliar depois) | Médio | `FOSS + Full` | `TextReader.kt`, biblioteca |
+| 13 | Diretriz *local-first* nas novas ferramentas de PDF/exportação | Quire / Bookbinder Studio | Backlog | Baixo (transversal) | `FOSS + Full` | Transversal |
+
+---
+
+*Itens 1–3 entregues na `v3.6.0`. Item 4 em implementação agora; demais itens permanecem em `Backlog`.*

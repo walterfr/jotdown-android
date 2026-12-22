@@ -1,6 +1,14 @@
 package br.com.jotdown.util
 
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
+
+enum class PenTipProfile {
+    BALLPOINT,
+    FOUNTAIN
+}
 
 data class QuadSegment(
     val start: GeomPoint,
@@ -89,6 +97,38 @@ object StrokeSmoothingUtil {
             end.y + (2f / 3f) * (control.y - end.y)
         )
         return c1 to c2
+    }
+
+    /**
+     * Computes stroke width multiplier for a pen segment according to [profile].
+     * - [PenTipProfile.BALLPOINT]: crisp, uniform feel with light pressure sensitivity.
+     * - [PenTipProfile.FOUNTAIN]: expressive pressure + ~40° flat-nib directional taper.
+     */
+    fun computeStrokeWidthFactor(
+        seg: QuadSegment,
+        profile: PenTipProfile = PenTipProfile.BALLPOINT
+    ): Float {
+        val avgP = ((seg.startPressure + seg.endPressure) * 0.5f).coerceIn(0f, 1.5f)
+        return when (profile) {
+            PenTipProfile.BALLPOINT -> (0.75f + 0.55f * avgP).coerceIn(0.65f, 1.4f)
+            PenTipProfile.FOUNTAIN -> {
+                val dx = (seg.end.x - seg.start.x).toDouble()
+                val dy = (seg.end.y - seg.start.y).toDouble()
+                val len = hypot(dx, dy)
+                val nibFactor = if (len > 1e-4) {
+                    // ~40° nib angle: strokes perpendicular to nib axis are wider, along it thinner.
+                    val ux = dx / len
+                    val uy = dy / len
+                    val nibCos = cos(Math.toRadians(40.0))
+                    val nibSin = sin(Math.toRadians(40.0))
+                    val cross = abs(ux * nibSin - uy * nibCos).toFloat()
+                    0.65f + 0.7f * cross
+                } else {
+                    1.0f
+                }
+                ((0.35f + 1.55f * avgP) * nibFactor).coerceIn(0.28f, 2.6f)
+            }
+        }
     }
 
     fun deduplicatePoints(

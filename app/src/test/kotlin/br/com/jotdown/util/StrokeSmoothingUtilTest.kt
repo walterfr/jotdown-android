@@ -133,4 +133,35 @@ class StrokeSmoothingUtilTest {
         assertEquals(Triple(2.0f, 0f, 0.7f), deduped[1])
         assertEquals(raw.last(), deduped.last())
     }
+
+    @Test
+    fun computeStrokeWidthFactor_ballpointIsUniformAndFountainIsExpressive() {
+        val low = QuadSegment(GeomPoint(0f, 0f), GeomPoint(5f, 5f), GeomPoint(10f, 10f), 0.1f, 0.1f)
+        val high = QuadSegment(GeomPoint(0f, 0f), GeomPoint(5f, 5f), GeomPoint(10f, 10f), 1.0f, 1.0f)
+
+        val bpLow = StrokeSmoothingUtil.computeStrokeWidthFactor(low, PenTipProfile.BALLPOINT)
+        val bpHigh = StrokeSmoothingUtil.computeStrokeWidthFactor(high, PenTipProfile.BALLPOINT)
+        val fpLow = StrokeSmoothingUtil.computeStrokeWidthFactor(low, PenTipProfile.FOUNTAIN)
+        val fpHigh = StrokeSmoothingUtil.computeStrokeWidthFactor(high, PenTipProfile.FOUNTAIN)
+
+        assertTrue(bpHigh > bpLow)
+        assertTrue(fpHigh > fpLow)
+        // Fountain pen should have a noticeably wider dynamic range than ballpoint.
+        assertTrue((fpHigh - fpLow) > (bpHigh - bpLow))
+
+        // Zero-length segment must never produce NaN.
+        val zero = QuadSegment(GeomPoint(5f, 5f), GeomPoint(5f, 5f), GeomPoint(5f, 5f), 0.5f, 0.5f)
+        val fpZero = StrokeSmoothingUtil.computeStrokeWidthFactor(zero, PenTipProfile.FOUNTAIN)
+        assertTrue(fpZero.isFinite() && fpZero in 0.28f..2.6f)
+    }
+
+    @Test
+    fun computeStrokeWidthFactor_fountainRespondsToStrokeAngle() {
+        // Along ~40° nib axis (thin) vs perpendicular ~130° (thick)
+        val along = QuadSegment(GeomPoint(0f, 0f), GeomPoint(38.3f, 32.1f), GeomPoint(76.6f, 64.3f), 0.6f, 0.6f)
+        val perp = QuadSegment(GeomPoint(0f, 0f), GeomPoint(-32.1f, 38.3f), GeomPoint(-64.3f, 76.6f), 0.6f, 0.6f)
+        val wAlong = StrokeSmoothingUtil.computeStrokeWidthFactor(along, PenTipProfile.FOUNTAIN)
+        val wPerp = StrokeSmoothingUtil.computeStrokeWidthFactor(perp, PenTipProfile.FOUNTAIN)
+        assertTrue("Expected perpendicular ($wPerp) > along-nib ($wAlong)", wPerp > wAlong)
+    }
 }

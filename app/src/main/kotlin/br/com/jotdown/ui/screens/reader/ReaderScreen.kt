@@ -90,6 +90,7 @@ import br.com.jotdown.util.PdfPageTemplateUtil
 import br.com.jotdown.util.PdfTextLayerUtil
 import br.com.jotdown.util.PdfVectorExportUtil
 import br.com.jotdown.util.PenBoxPresetUtil
+import br.com.jotdown.util.PenTipProfile
 import br.com.jotdown.util.ReadingThemeSpec
 import br.com.jotdown.util.Tips
 import br.com.jotdown.util.containsFolded
@@ -263,6 +264,16 @@ fun ReaderScreen(
                 EraserMode.valueOf(prefs.getString("eraser_mode", EraserMode.STROKE.name) ?: EraserMode.STROKE.name)
             } catch (_: Exception) {
                 EraserMode.STROKE
+            }
+        )
+    }
+
+    var penTipProfile by remember {
+        mutableStateOf(
+            try {
+                PenTipProfile.valueOf(prefs.getString("pen_tip_profile", PenTipProfile.BALLPOINT.name) ?: PenTipProfile.BALLPOINT.name)
+            } catch (_: Exception) {
+                PenTipProfile.BALLPOINT
             }
         )
     }
@@ -568,6 +579,11 @@ fun ReaderScreen(
                         eraserMode = mode
                         prefs.edit().putString("eraser_mode", mode.name).apply()
                     },
+                    penTipProfile         = penTipProfile,
+                    onPenTipProfileSelect = { profile ->
+                        penTipProfile = profile
+                        prefs.edit().putString("pen_tip_profile", profile.name).apply()
+                    },
                     penPresets            = penPresets,
                     onSelectPreset        = { preset ->
                         runCatching { Tool.valueOf(preset.toolName) }.getOrNull()?.let { tool ->
@@ -677,6 +693,7 @@ fun ReaderScreen(
                     pagePaddingDotted = pagePaddingDotted,
                     activeSearchQuery = activeSearchQuery,
                     eraserMode      = eraserMode,
+                    penTipProfile   = penTipProfile,
                     twoThreeFingerUndo = twoThreeFingerUndo,
                     stylusButtonAction = stylusButtonAction,
                     drawWithFinger  = drawWithFinger,
@@ -2199,6 +2216,7 @@ fun PdfViewer(
     pagePaddingDotted: Boolean = true,
     activeSearchQuery: String = "",
     eraserMode: EraserMode = EraserMode.STROKE,
+    penTipProfile: PenTipProfile = PenTipProfile.BALLPOINT,
     twoThreeFingerUndo: Boolean = true,
     stylusButtonAction: String = "ERASER",
     onScrollDone: () -> Unit,
@@ -2364,6 +2382,7 @@ fun PdfViewer(
                         pagePaddingDotted = pagePaddingDotted,
                         activeSearchQuery = activeSearchQuery,
                         eraserMode = eraserMode,
+                        penTipProfile = penTipProfile,
                         stylusButtonAction = stylusButtonAction,
                         drawWithFinger = drawWithFinger,
                         doubleTapToDeselect = doubleTapToDeselect,
@@ -2448,6 +2467,7 @@ fun PdfViewer(
                         pagePaddingDotted = pagePaddingDotted,
                         activeSearchQuery = activeSearchQuery,
                         eraserMode = eraserMode,
+                        penTipProfile = penTipProfile,
                         stylusButtonAction = stylusButtonAction,
                         drawWithFinger = drawWithFinger,
                         doubleTapToDeselect = doubleTapToDeselect,
@@ -2494,6 +2514,7 @@ fun PdfPage(
     pagePaddingDotted: Boolean = true,
     activeSearchQuery: String = "",
     eraserMode: EraserMode = EraserMode.STROKE,
+    penTipProfile: PenTipProfile = PenTipProfile.BALLPOINT,
     stylusButtonAction: String = "ERASER",
     onOcrSuccess: (String, String) -> Unit,
     onQuickHighlight: (String, String, String, String) -> Unit,
@@ -2910,6 +2931,7 @@ fun PdfPage(
                         visualScale = drawScale,
                         darkPage = readingThemeSpec.isDark,
                         eraserMode = eraserMode,
+                        penTipProfile = penTipProfile,
                         stylusButtonAction = stylusButtonAction,
                         holdToShape = holdToShape,
                         drawWithFinger = drawWithFinger,
@@ -3145,6 +3167,7 @@ fun DrawingLayer(
     visualScale: Float = 1f,
     darkPage: Boolean = false,
     eraserMode: EraserMode = EraserMode.STROKE,
+    penTipProfile: PenTipProfile = PenTipProfile.BALLPOINT,
     stylusButtonAction: String = "ERASER",
     holdToShape: Boolean = true,
     onAddAnnotation: (Float, Float) -> Unit, onOpenAnnotation: (AnnotationEntity) -> Unit, onSaveDrawing: (String) -> Unit,
@@ -3710,18 +3733,18 @@ fun DrawingLayer(
                     val dimAlpha = if (isDimmed) 0.18f else 1f
                     if (idx in lassoSelectedIndices && lassoDragDelta != Offset.Zero) {
                         translate(left = lassoDragDelta.x, top = lassoDragDelta.y) {
-                            drawDrawnPath(path, alphaMultiplier = dimAlpha, isTapeRevealed = isTapeRevealed, inkColor = inkColor)
+                            drawDrawnPath(path, alphaMultiplier = dimAlpha, isTapeRevealed = isTapeRevealed, inkColor = inkColor, penTipProfile = penTipProfile)
                         }
                     } else {
                         val alphaMult = (if (idx in hitStrokeIndices) 0.25f else 1f) * dimAlpha
-                        drawDrawnPath(path, alphaMultiplier = alphaMult, isTapeRevealed = isTapeRevealed, inkColor = inkColor)
+                        drawDrawnPath(path, alphaMultiplier = alphaMult, isTapeRevealed = isTapeRevealed, inkColor = inkColor, penTipProfile = penTipProfile)
                     }
                 }
                 currentPath?.let { active ->
                     if (predictedTail.isNotEmpty() && active.points.isNotEmpty()) {
-                        drawDrawnPath(active.copy(points = (active.points + predictedTail).toMutableList()), inkColor = inkColor)
+                        drawDrawnPath(active.copy(points = (active.points + predictedTail).toMutableList()), inkColor = inkColor, penTipProfile = penTipProfile)
                     } else {
-                        drawDrawnPath(active, inkColor = inkColor)
+                        drawDrawnPath(active, inkColor = inkColor, penTipProfile = penTipProfile)
                     }
                 }
 
@@ -3914,7 +3937,8 @@ fun DrawScope.drawDrawnPath(
     path: DrawnPath,
     alphaMultiplier: Float = 1f,
     isTapeRevealed: Boolean = false,
-    inkColor: (Color) -> Color = { it }
+    inkColor: (Color) -> Color = { it },
+    penTipProfile: PenTipProfile = PenTipProfile.BALLPOINT
 ) {
     if (path.points.size < 2) return
     // Só caneta e lápis: marca-texto e fita são manchas de cor, não precisam de contraste com a página.
@@ -3951,8 +3975,7 @@ fun DrawScope.drawDrawnPath(
         // Caneta: segmentos quadráticos individuais para suportar variação contínua de pressão.
         val segPath = androidx.compose.ui.graphics.Path()
         for (seg in segments) {
-            val avgP = (seg.startPressure + seg.endPressure) * 0.5f
-            val pFact = (0.5f + 1.5f * avgP).coerceIn(0.5f, 2.5f)
+            val pFact = StrokeSmoothingUtil.computeStrokeWidthFactor(seg, penTipProfile)
             segPath.reset()
             segPath.moveTo(seg.start.x, seg.start.y)
             segPath.quadraticBezierTo(seg.control.x, seg.control.y, seg.end.x, seg.end.y)

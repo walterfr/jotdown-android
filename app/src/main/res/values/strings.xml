@@ -595,4 +595,6 @@
     <string name="pdf_tools_merge_success">Merged %1$d PDFs (%2$d pages)</string>
     <string name="pdf_tools_booklet_success">Booklet created: %1$d duplex sheet(s)</string>
     <string name="pdf_tools_error_generic">Could not process PDF.</string>
+    <string name="pen_tip_ballpoint">Ballpoint</string>
+    <string name="pen_tip_fountain">Fountain</string>
 </resources>
