@@ -156,68 +156,73 @@ fun ReaderToolsBar(
                             "HIGHLIGHTER" -> Icons.Default.BorderColor to R.string.tool_highlighter
                             else -> Icons.Default.Edit to R.string.tool_pen
                         }
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (isActivePreset) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(50))
-                                .border(
-                                    width = if (isActivePreset) 1.5.dp else 1.dp,
-                                    color = if (isActivePreset) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                    shape = RoundedCornerShape(50)
-                                )
-                                .combinedClickable(
-                                    onClick = { onSelectPreset(preset); onOptionsOpenChange(false) },
-                                    onLongClickLabel = stringResource(R.string.common_delete),
-                                    onLongClick = { onRemovePreset(preset.id) }
-                                )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                        val presetLabel = "${stringResource(toolLabel)}, ${stringResource(ColorNameUtil.nameRes(preset.colorArgb))}"
+                        ToolTooltip(label = presetLabel) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (isActivePreset) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(50))
+                                    .border(
+                                        width = if (isActivePreset) 1.5.dp else 1.dp,
+                                        color = if (isActivePreset) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                        shape = RoundedCornerShape(50)
+                                    )
+                                    .combinedClickable(
+                                        onClick = { onSelectPreset(preset); onOptionsOpenChange(false) },
+                                        onLongClickLabel = stringResource(R.string.common_delete),
+                                        onLongClick = { onRemovePreset(preset.id) }
+                                    )
                             ) {
-                                Icon(
-                                    imageVector = toolIcon,
-                                    contentDescription = "${stringResource(toolLabel)}, ${stringResource(ColorNameUtil.nameRes(preset.colorArgb))}",
-                                    tint = Color(preset.colorArgb),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(preset.colorArgb))
-                                        .border(0.5.dp, Color.Black.copy(alpha = 0.25f), CircleShape)
-                                )
-                                Text(
-                                    text = String.format(java.util.Locale.US, "%.1fx", preset.widthMultiplier),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (isActivePreset) FontWeight.Bold else FontWeight.Medium
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        imageVector = toolIcon,
+                                        contentDescription = presetLabel,
+                                        tint = Color(preset.colorArgb),
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(preset.colorArgb))
+                                            .border(0.5.dp, Color.Black.copy(alpha = 0.25f), CircleShape)
+                                    )
+                                    Text(
+                                        text = String.format(java.util.Locale.US, "%.1fx", preset.widthMultiplier),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = if (isActivePreset) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
                             }
                         }
                     }
                     item(key = "penbox_add") {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(50))
-                                .clickable { onAddCurrentPreset() }
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                contentAlignment = Alignment.Center
+                        ToolTooltip(label = stringResource(R.string.penbox_add_preset)) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { onAddCurrentPreset() }
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = stringResource(R.string.penbox_add_preset),
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(16.dp)
-                                )
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = stringResource(R.string.penbox_add_preset),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -257,29 +262,31 @@ fun ReaderToolsBar(
                             }
                             // Botão para cor customizada
                             val isCustomColor = strokeColor !in toolPalette
-                            Box(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isCustomColor) Color(strokeColor) else MaterialTheme.colorScheme.surface)
-                                    .border(
-                                        width = if (isCustomColor) 2.5.dp else 1.dp,
-                                        color = if (isCustomColor) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                                        shape = CircleShape
+                            ToolTooltip(label = stringResource(R.string.custom_color_title)) {
+                                Box(
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isCustomColor) Color(strokeColor) else MaterialTheme.colorScheme.surface)
+                                        .border(
+                                            width = if (isCustomColor) 2.5.dp else 1.dp,
+                                            color = if (isCustomColor) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                            shape = CircleShape
+                                        )
+                                        .clickable { showCustomColorDialog = true },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Palette,
+                                        contentDescription = stringResource(R.string.custom_color_title),
+                                        modifier = Modifier.size(16.dp),
+                                        tint = if (isCustomColor) {
+                                            val c = Color(strokeColor)
+                                            if (c.red * 0.299 + c.green * 0.587 + c.blue * 0.114 > 0.5) Color.Black else Color.White
+                                        } else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                    .clickable { showCustomColorDialog = true },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Palette,
-                                    contentDescription = stringResource(R.string.custom_color_title),
-                                    modifier = Modifier.size(16.dp),
-                                    tint = if (isCustomColor) {
-                                        val c = Color(strokeColor)
-                                        if (c.red * 0.299 + c.green * 0.587 + c.blue * 0.114 > 0.5) Color.Black else Color.White
-                                    } else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                }
                             }
                         }
                     }
@@ -309,26 +316,28 @@ fun ReaderToolsBar(
                         }
                         // Botão de ajuste fino de espessura
                         val isCustomWidth = strokeWidths.none { kotlin.math.abs(it.first - strokeWidthMultiplier) < 0.01f }
-                        Box(
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(if (isCustomWidth) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent)
-                                .border(
-                                    width = if (isCustomWidth) 2.dp else 1.dp,
-                                    color = if (isCustomWidth) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
-                                    shape = CircleShape
+                        ToolTooltip(label = stringResource(R.string.custom_thickness_title)) {
+                            Box(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(if (isCustomWidth) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent)
+                                    .border(
+                                        width = if (isCustomWidth) 2.dp else 1.dp,
+                                        color = if (isCustomWidth) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                        shape = CircleShape
+                                    )
+                                    .clickable { showThicknessDialog = true },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = stringResource(R.string.custom_thickness_title),
+                                    modifier = Modifier.size(16.dp),
+                                    tint = if (isCustomWidth) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                .clickable { showThicknessDialog = true },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Tune,
-                                contentDescription = stringResource(R.string.custom_thickness_title),
-                                modifier = Modifier.size(16.dp),
-                                tint = if (isCustomWidth) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            }
                         }
                     }
                 }
@@ -418,21 +427,24 @@ fun ReaderToolsBar(
                                 EraserMode.PIXEL to R.string.eraser_mode_pixel,
                             ).forEach { (mode, labelRes) ->
                                 val selected = eraserMode == mode
-                                Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(50))
-                                        .selectable(selected, role = Role.RadioButton) { onEraserModeSelect(mode); onOptionsOpenChange(false) }
-                                ) {
-                                    Text(
-                                        text = stringResource(labelRes),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                    )
+                                val modeLabel = stringResource(labelRes)
+                                ToolTooltip(label = modeLabel) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clip(RoundedCornerShape(50))
+                                            .selectable(selected, role = Role.RadioButton) { onEraserModeSelect(mode); onOptionsOpenChange(false) }
+                                    ) {
+                                        Text(
+                                            text = modeLabel,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -480,14 +492,16 @@ fun ReaderToolsBar(
                 // Seta só quando nem todas cabem; sem ela nada indica que há mais ferramentas.
                 if (toolsScroll.maxValue in 1 until Int.MAX_VALUE) {
                     val forward = toolsScroll.canScrollForward
-                    IconButton(onClick = {
-                        scope.launch { toolsScroll.animateScrollTo(if (forward) toolsScroll.maxValue else 0) }
-                    }) {
-                        Icon(
-                            if (forward) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = stringResource(R.string.tool_more),
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
+                    ToolTooltip(label = stringResource(R.string.tool_more)) {
+                        IconButton(onClick = {
+                            scope.launch { toolsScroll.animateScrollTo(if (forward) toolsScroll.maxValue else 0) }
+                        }) {
+                            Icon(
+                                if (forward) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                contentDescription = stringResource(R.string.tool_more),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
 
@@ -499,19 +513,23 @@ fun ReaderToolsBar(
                 )
 
                 // Undo / Redo
-                IconButton(onClick = onUndo) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.Undo,
-                        contentDescription = stringResource(R.string.tool_undo),
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    )
+                ToolTooltip(label = stringResource(R.string.tool_undo)) {
+                    IconButton(onClick = onUndo) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Undo,
+                            contentDescription = stringResource(R.string.tool_undo),
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        )
+                    }
                 }
-                IconButton(onClick = onRedo) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.Redo,
-                        contentDescription = stringResource(R.string.tool_redo),
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                    )
+                ToolTooltip(label = stringResource(R.string.tool_redo)) {
+                    IconButton(onClick = onRedo) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.Redo,
+                            contentDescription = stringResource(R.string.tool_redo),
+                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                        )
+                    }
                 }
             }
         }
@@ -538,25 +556,41 @@ fun ReaderToolsBar(
 
 // ── Componentes internos ──────────────────────────────────────────────────────
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ToolTooltip(
+    label: String,
+    content: @Composable () -> Unit,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+        content = content,
+    )
+}
+
 /** Círculo de cor com animação de tamanho e anel de seleção. */
 @Composable
 private fun ColorDot(argb: Int, isSelected: Boolean, onClick: () -> Unit) {
     val colorName = stringResource(ColorNameUtil.nameRes(argb))
     val size by animateDpAsState(targetValue = if (isSelected) 32.dp else 26.dp, label = "dotSize")
-    Box(
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .size(size)
-            .clip(CircleShape)
-            .background(Color(argb))
-            .then(
-                if (isSelected)
-                    Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), CircleShape)
-                else Modifier
-            )
-            .selectable(isSelected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = colorName },
-    )
+    ToolTooltip(label = colorName) {
+        Box(
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .size(size)
+                .clip(CircleShape)
+                .background(Color(argb))
+                .then(
+                    if (isSelected)
+                        Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f), CircleShape)
+                    else Modifier
+                )
+                .selectable(isSelected, role = Role.RadioButton, onClick = onClick)
+                .semantics { contentDescription = colorName },
+        )
+    }
 }
 
 /**
@@ -573,24 +607,26 @@ private fun ThicknessDot(
     onClick: () -> Unit,
 ) {
     val label = stringResource(R.string.thickness_option, multiplier)
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .selectable(isSelected, role = Role.RadioButton, onClick = onClick)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center,
-    ) {
+    ToolTooltip(label = label) {
         Box(
             modifier = Modifier
-                .size(visualSize)
-                .clip(CircleShape)
-                .background(dotColor)
-                .then(
-                    if (isSelected)
-                        Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                    else Modifier
-                ),
-        )
+                .size(48.dp)
+                .selectable(isSelected, role = Role.RadioButton, onClick = onClick)
+                .semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(visualSize)
+                    .clip(CircleShape)
+                    .background(dotColor)
+                    .then(
+                        if (isSelected)
+                            Modifier.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                        else Modifier
+                    ),
+            )
+        }
     }
 }
 

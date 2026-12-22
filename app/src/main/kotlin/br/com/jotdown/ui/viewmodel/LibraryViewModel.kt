@@ -10,7 +10,7 @@ import br.com.jotdown.data.entity.DocumentEntity
 import br.com.jotdown.data.repository.DocumentRepository
 import br.com.jotdown.data.entity.FolderEntity
 import br.com.jotdown.data.sync.CloudFileInfo
-import br.com.jotdown.util.containsFolded
+import br.com.jotdown.util.LibrarySearchFilterUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.*
@@ -108,11 +108,18 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
             
             // Filtro por Busca
             if (query.isNotBlank()) {
-                filtered = filtered.filter { 
-                    it.title.containsFolded(query) ||
-                    it.fileName.containsFolded(query) ||
-                    it.authorLastName.containsFolded(query) ||
-                    it.labels.containsFolded(query)
+                val parsed = LibrarySearchFilterUtil.parse(query)
+                filtered = filtered.filter {
+                    LibrarySearchFilterUtil.matches(
+                        query = parsed,
+                        title = it.title,
+                        fileName = it.fileName,
+                        authorText = "${it.authorFirstName} ${it.authorLastName}".trim(),
+                        year = "",
+                        labels = it.labels,
+                        readingStatus = it.readingStatus,
+                        docType = it.docType
+                    )
                 }
             }
             

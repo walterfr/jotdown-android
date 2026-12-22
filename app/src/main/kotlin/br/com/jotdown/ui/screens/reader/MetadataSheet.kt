@@ -2,6 +2,7 @@ package br.com.jotdown.ui.screens.reader
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.text.Layout
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.OpenInNew
 import br.com.jotdown.ui.theme.Indigo600
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -35,6 +37,7 @@ import br.com.jotdown.data.entity.DocumentEntity
 import br.com.jotdown.data.entity.HighlightEntity
 import br.com.jotdown.data.entity.authors
 import br.com.jotdown.ui.viewmodel.MetadataImportStatus
+import br.com.jotdown.util.NoteLinkUtil
 import java.io.File
 import java.io.FileOutputStream
 
@@ -239,6 +242,21 @@ fun MetadataSheet(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(value = doiInput, onValueChange = { doiInput = it }, label = { Text("e.g. 10.1038/nature12373") }, modifier = Modifier.weight(1f), singleLine = true)
                         Button(onClick = { if (doiInput.isNotBlank()) onImportDOI(doiInput) }, modifier = Modifier.height(56.dp)) { Text(stringResource(R.string.common_search)) }
+                    }
+                    val doiUrl = remember(doiInput) { NoteLinkUtil.normalizeDoiUrl(doiInput) }
+                    if (doiUrl != null) {
+                        TextButton(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(doiUrl)))
+                                }
+                            },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                        ) {
+                            Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(doiUrl, fontSize = 12.sp, maxLines = 1)
+                        }
                     }
                     ImportStatusText(doiImportStatus, R.string.meta_doi_not_found)
 

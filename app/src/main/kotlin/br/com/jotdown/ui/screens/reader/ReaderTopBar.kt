@@ -81,9 +81,9 @@ fun ReaderTopBar(
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
+                    TopBarTooltipIconButton(
+                        label = stringResource(R.string.lib_close_search),
                         onClick = onToggleSearch,
-                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
@@ -116,9 +116,9 @@ fun ReaderTopBar(
                         }
                     )
                     if (searchQuery.isNotBlank()) {
-                        IconButton(
+                        TopBarTooltipIconButton(
+                            label = stringResource(R.string.readerbar_clear_search),
                             onClick = { onSearchQueryChange("") },
-                            modifier = Modifier.size(40.dp)
                         ) {
                             Icon(
                                 Icons.Default.Clear,
@@ -143,9 +143,9 @@ fun ReaderTopBar(
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(
+                    TopBarTooltipIconButton(
+                        label = stringResource(R.string.common_back),
                         onClick = onBack,
-                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
@@ -155,9 +155,9 @@ fun ReaderTopBar(
                     }
                     Spacer(Modifier.weight(1f))
                     // Busca
-                    IconButton(
+                    TopBarTooltipIconButton(
+                        label = stringResource(R.string.common_search),
                         onClick = onToggleSearch,
-                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             Icons.Default.Search,
@@ -166,9 +166,9 @@ fun ReaderTopBar(
                         )
                     }
                     // Metadados
-                    IconButton(
+                    TopBarTooltipIconButton(
+                        label = stringResource(R.string.readerbar_metadata),
                         onClick = onMenuClick,
-                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             Icons.Default.MenuBook,
@@ -177,9 +177,9 @@ fun ReaderTopBar(
                         )
                     }
                     // Marcador de página
-                    IconButton(
+                    TopBarTooltipIconButton(
+                        label = stringResource(R.string.readerbar_bookmark_page),
                         onClick = onToggleBookmark,
-                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             imageVector = if (isCurrentPageBookmarked) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
@@ -189,9 +189,9 @@ fun ReaderTopBar(
                         )
                     }
                     // Aparência & Layout
-                    IconButton(
+                    TopBarTooltipIconButton(
+                        label = stringResource(R.string.readerbar_appearance),
                         onClick = onOpenAppearance,
-                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             imageVector = if (readingTheme == ReadingThemeSpec.THEME_DARK) Icons.Default.LightMode else Icons.Default.Palette,
@@ -200,9 +200,9 @@ fun ReaderTopBar(
                         )
                     }
                     // Notas de Áudio
-                    IconButton(
+                    TopBarTooltipIconButton(
+                        label = stringResource(R.string.readerbar_audio_notes),
                         onClick = onToggleAudioBar,
-                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Mic,
@@ -216,9 +216,9 @@ fun ReaderTopBar(
                         )
                     }
                     // Tela cheia
-                    IconButton(
+                    TopBarTooltipIconButton(
+                        label = stringResource(R.string.readerbar_fullscreen),
                         onClick = onToggleFullscreen,
-                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
@@ -227,9 +227,9 @@ fun ReaderTopBar(
                         )
                     }
                     // Anotações
-                    IconButton(
+                    TopBarTooltipIconButton(
+                        label = stringResource(R.string.readerbar_annotations),
                         onClick = onAnnotations,
-                        modifier = Modifier.size(40.dp)
                     ) {
                         BadgedBox(
                             badge = { if (annotationCount > 0) Badge { Text(annotationCount.toString()) } }
@@ -243,9 +243,9 @@ fun ReaderTopBar(
                     }
                     // Overflow menu
                     Box {
-                        IconButton(
+                        TopBarTooltipIconButton(
+                            label = stringResource(R.string.common_menu),
                             onClick = { showOverflow = true },
-                            modifier = Modifier.size(40.dp)
                         ) {
                             Icon(
                                 Icons.Default.MoreVert,
@@ -310,5 +310,26 @@ fun ReaderTopBar(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TopBarTooltipIconButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.size(40.dp),
+    content: @Composable () -> Unit,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(
+            onClick = onClick,
+            modifier = modifier,
+            content = content,
+        )
     }
 }
