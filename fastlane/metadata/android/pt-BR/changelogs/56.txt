@@ -1,0 +1,4 @@
+v3.7.1:
+• Correção: pastas abertas pela aba Pasta apareciam vazias; agora mostram seus documentos
+• Correção: a busca por ano (ano:2019) não encontrava nada
+• Correção: documentos ligados a uma pasta que não existe mais voltam a aparecer em Tudo

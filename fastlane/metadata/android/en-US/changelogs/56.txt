@@ -1,0 +1,4 @@
+v3.7.1:
+• Fixed: folders opened from the Folder tab looked empty; they now show their documents
+• Fixed: searching by year (year:2019) found nothing
+• Fixed: documents linked to a folder that no longer exists show up again under All
