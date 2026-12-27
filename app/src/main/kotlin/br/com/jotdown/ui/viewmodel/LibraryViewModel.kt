@@ -101,7 +101,7 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
             var filtered = when (tab) {
                 "PDF" -> list.filter { it.docType != "nota" } 
                 "Nota" -> list.filter { it.docType == "nota" || it.annotationCount > 0 || it.highlightCount > 0 }
-                "Pasta" -> emptyList()
+                "Pasta" -> if (folder == null) emptyList() else list
                 "Drive"  -> emptyList() // Drive tab uses its own driveDocuments flow
                 else -> list
             }
@@ -115,7 +115,7 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
                         title = it.title,
                         fileName = it.fileName,
                         authorText = "${it.authorFirstName} ${it.authorLastName}".trim(),
-                        year = "",
+                        year = it.year,
                         labels = it.labels,
                         readingStatus = it.readingStatus,
                         docType = it.docType

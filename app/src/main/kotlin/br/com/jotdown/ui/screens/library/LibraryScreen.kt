@@ -462,7 +462,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
                             onOpenDocument = onOpenDocument
                         )
                     } else if (displayDocuments.isEmpty() && (!showFolders || folders.isEmpty())) {
-                        EmptyLibrary(currentFilter, currentTab)
+                        EmptyLibrary(currentFilter, if (currentFolder != null && currentTab == "Pasta") "Tudo" else currentTab)
                     } else {
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 140.dp), 
@@ -476,7 +476,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
                                     FolderCard(folder = folder, isTarget = targetFolderId == folder.id, onClick = { viewModel.enterFolder(folder) }, onRename = { folderToRename = folder; renameText = folder.name }, onDelete = { folderToDelete = folder }, onGloballyPositioned = { coordinates -> folderBoundsMap[folder.id] = coordinates })
                                 }
                             }
-                            if (currentTab != "Pasta") {
+                            if (currentTab != "Pasta" || currentFolder != null) {
                                 items(displayDocuments, key = { it.id }) { doc ->
                                     val docTitle = doc.title.ifBlank { doc.fileName }
                                     fun runIfUnlocked(action: () -> Unit) {
