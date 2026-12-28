@@ -3,7 +3,9 @@ package br.com.jotdown.ui.screens.library
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.FragmentActivity
@@ -36,6 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.*
@@ -60,6 +64,7 @@ import br.com.jotdown.data.entity.FolderEntity
 import br.com.jotdown.ui.theme.*
 import br.com.jotdown.ui.viewmodel.DriveDocumentUiItem
 import br.com.jotdown.ui.viewmodel.LibraryViewModel
+import br.com.jotdown.util.containsFolded
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -99,6 +104,8 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
     var folderToRename by remember { mutableStateOf<FolderEntity?>(null) }
     var docToRename by remember { mutableStateOf<DocumentSummary?>(null) }
     var renameText by remember { mutableStateOf("") }
+    var docToMove by remember { mutableStateOf<DocumentSummary?>(null) }
+    var showNewFolderDialog by remember { mutableStateOf(false) }
     var docToTag by remember { mutableStateOf<DocumentSummary?>(null) }
     var tagText by remember { mutableStateOf("") }
 
@@ -110,7 +117,13 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
     var noteTemplate by remember { mutableStateOf("Pautado") }
     var tagToRename by remember { mutableStateOf<String?>(null) }
 
-    val pdfPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri ?: return@rememberLauncherForActivityResult; viewModel.importPdf(context, uri) }
+    val importContract = remember {
+        object : ActivityResultContracts.GetContent() {
+            override fun createIntent(context: Context, input: String): Intent = super.createIntent(context, input)
+                .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/pdf", "text/plain", "text/markdown", "text/x-markdown"))
+        }
+    }
+    val pdfPicker = rememberLauncherForActivityResult(importContract) { uri -> uri ?: return@rememberLauncherForActivityResult; viewModel.importPdf(context, uri) }
     val backupPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> uri ?: return@rememberLauncherForActivityResult; viewModel.importBackup(context, uri) }
     var showMenu by remember { mutableStateOf(false) }
     var showImportWarning by remember { mutableStateOf(false) }
@@ -137,8 +150,25 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
 
     val searchQuery by viewModel.searchQuery.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
-    var isSearchActive by remember { mutableStateOf(false) }
+    // A consulta sobrevive no ViewModel: ao voltar do leitor, o campo reaparece com ela.
+    var isSearchActive by remember { mutableStateOf(searchQuery.isNotEmpty()) }
     var showSortMenu by remember { mutableStateOf(false) }
+
+    val drivePath by viewModel.drivePath.collectAsState()
+    val inDriveSubfolder = currentTab == "Drive" && drivePath.isNotEmpty()
+    BackHandler(
+        enabled = drawerState.isOpen || showFabMenu || isSearchActive || inDriveSubfolder ||
+            currentFolder != null || currentFilter != "Tudo"
+    ) {
+        when {
+            drawerState.isOpen -> scope.launch { drawerState.close() }
+            showFabMenu -> showFabMenu = false
+            isSearchActive -> { isSearchActive = false; viewModel.setSearchQuery("") }
+            inDriveSubfolder -> viewModel.navigateDriveUp(context)
+            currentFolder != null -> viewModel.enterFolder(null)
+            else -> viewModel.setFilter("Tudo")
+        }
+    }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
@@ -272,15 +302,18 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
                 TopAppBar(
                     title = {
                         if (isSearchActive) {
+                            val searchFocus = remember { FocusRequester() }
+                            LaunchedEffect(Unit) { if (searchQuery.isEmpty()) searchFocus.requestFocus() }
                             TextField(
                                 value = searchQuery,
                                 onValueChange = { viewModel.setSearchQuery(it) },
                                 placeholder = { Text(stringResource(R.string.lib_search_placeholder)) },
                                 colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
-                                modifier = Modifier.fillMaxWidth()
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth().focusRequester(searchFocus)
                             )
                         } else if (currentFolder == null) {
-                            Text(if (currentFilter.startsWith("Tag:")) currentFilter.removePrefix("Tag:") else if (currentFilter == "Tudo") stringResource(R.string.lib_title) else filterLabel(currentFilter), fontWeight = FontWeight.Black, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary)
+                            Text(if (currentFilter.startsWith("Tag:")) currentFilter.removePrefix("Tag:") else if (currentFilter == "Tudo") stringResource(R.string.lib_title) else filterLabel(currentFilter), fontWeight = FontWeight.Black, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         } else {
                             Text(currentFolder!!.name, fontWeight = FontWeight.Black, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
                         }
@@ -301,7 +334,17 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
                         if (isSyncing) {
                             Icon(Icons.Default.CloudSync, contentDescription = stringResource(R.string.lib_syncing), tint = Indigo600, modifier = Modifier.padding(end = 8.dp))
                         } else {
-                            Icon(Icons.Default.CloudDone, contentDescription = stringResource(R.string.lib_synced), tint = Color.Gray, modifier = Modifier.padding(end = 8.dp))
+                            val cloudConnected = remember { viewModel.isCloudConnected() }
+                            // Sem nuvem possível (FOSS), o ícone não teria o que dizer.
+                            if (cloudConnected || billing.isBillingSupported) {
+                                IconButton(onClick = onOpenSettings, modifier = Modifier.size(40.dp)) {
+                                    Icon(
+                                        if (cloudConnected) Icons.Default.CloudDone else Icons.Default.CloudOff,
+                                        contentDescription = stringResource(if (cloudConnected) R.string.lib_cloud_connected else R.string.lib_cloud_off),
+                                        tint = Color.Gray
+                                    )
+                                }
+                            }
                         }
 
                         if (!isSearchActive) {
@@ -359,8 +402,18 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
                         )
                     ) {
                         Column(horizontalAlignment = Alignment.End) {
+                            if (currentFolder == null) {
+                                ExtendedFloatingActionButton(
+                                    onClick = { showFabMenu = false; renameText = ""; showNewFolderDialog = true },
+                                    icon = { Icon(Icons.Default.CreateNewFolder, contentDescription = null) },
+                                    text = { Text(stringResource(R.string.new_folder_name), fontWeight = FontWeight.Bold) },
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 12.dp)
+                                )
+                            }
                             ExtendedFloatingActionButton(
-                                onClick = { showFabMenu = false; pdfPicker.launch("application/pdf") },
+                                onClick = { showFabMenu = false; pdfPicker.launch("*/*") },
                                 icon = { Icon(Icons.Default.PictureAsPdf, contentDescription = null) },
                                 text = { Text(stringResource(R.string.fab_import_pdf), fontWeight = FontWeight.Bold) },
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -454,6 +507,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
                     }
                 }
                 val showFolders = currentFolder == null && currentFilter == "Tudo" && (currentTab == "Tudo" || currentTab == "Pasta")
+                val visibleFolders = folders.filter { it.name.containsFolded(searchQuery.trim()) }
 
                 if (currentTab == "Drive") {
                         DriveLibraryContent(
@@ -461,8 +515,8 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
                             context = context,
                             onOpenDocument = onOpenDocument
                         )
-                    } else if (displayDocuments.isEmpty() && (!showFolders || folders.isEmpty())) {
-                        EmptyLibrary(currentFilter, if (currentFolder != null && currentTab == "Pasta") "Tudo" else currentTab)
+                    } else if (displayDocuments.isEmpty() && (!showFolders || visibleFolders.isEmpty())) {
+                        EmptyLibrary(currentFilter, if (currentFolder != null && currentTab == "Pasta") "Tudo" else currentTab, searching = searchQuery.isNotBlank())
                     } else {
                         LazyVerticalGrid(
                             columns = GridCells.Adaptive(minSize = 140.dp), 
@@ -472,7 +526,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
                             modifier = Modifier.fillMaxSize()
                         ) {
                             if (showFolders) {
-                                items(folders, key = { "folder_${it.id}" }) { folder ->
+                                items(visibleFolders, key = { "folder_${it.id}" }) { folder ->
                                     FolderCard(folder = folder, isTarget = targetFolderId == folder.id, onClick = { viewModel.enterFolder(folder) }, onRename = { folderToRename = folder; renameText = folder.name }, onDelete = { folderToDelete = folder }, onGloballyPositioned = { coordinates -> folderBoundsMap[folder.id] = coordinates })
                                 }
                             }
@@ -536,6 +590,7 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
                                         onRename = { docToRename = doc; renameText = doc.title.ifBlank { doc.fileName } },
                                         onEditTags = { docToTag = doc; tagText = doc.labels },
                                         onDelete = { docToDelete = doc },
+                                        onMoveToFolder = { docToMove = doc },
                                         onRemoveFromFolder = { viewModel.removeFromFolder(doc.id) },
                                         onMoveToTrash = { viewModel.moveToTrash(doc.id) },
                                         onRestore = { viewModel.restoreFromTrash(doc.id) },
@@ -599,6 +654,55 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
     docToDelete?.let { doc -> AlertDialog(onDismissRequest = { docToDelete = null }, title = { Text(stringResource(R.string.dlg_delete_permanently_title)) }, text = { Text(stringResource(R.string.dlg_delete_permanently_msg, doc.title)) }, confirmButton = { TextButton(onClick = { viewModel.deleteDocument(context, doc.id); docToDelete = null }) { Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton(onClick = { docToDelete = null }) { Text(stringResource(R.string.common_cancel)) } }) }
     docToTag?.let { doc -> AlertDialog(onDismissRequest = { docToTag = null }, title = { Text(stringResource(R.string.dlg_edit_labels)) }, text = { Column { Text(stringResource(R.string.dlg_labels_hint), fontSize = 12.sp, color = MaterialTheme.colorScheme.outline); Spacer(Modifier.height(8.dp)); OutlinedTextField(value = tagText, onValueChange = { tagText = it }, label = { Text(stringResource(R.string.dlg_labels)) }, modifier = Modifier.fillMaxWidth()) } }, confirmButton = { TextButton(onClick = { viewModel.updateLabels(doc.id, tagText); docToTag = null }) { Text(stringResource(R.string.common_save), color = Indigo600, fontWeight = FontWeight.Bold) } }, dismissButton = { TextButton(onClick = { docToTag = null }) { Text(stringResource(R.string.common_cancel)) } }) }
     if (showImportWarning) { AlertDialog(onDismissRequest = { showImportWarning = false }, title = { Text(stringResource(R.string.menu_import_backup)) }, text = { Text(stringResource(R.string.dlg_import_backup_warning)) }, confirmButton = { TextButton(onClick = { showImportWarning = false; backupPicker.launch("application/zip") }) { Text(stringResource(R.string.dlg_import_confirm), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) } }, dismissButton = { TextButton(onClick = { showImportWarning = false }) { Text(stringResource(R.string.common_cancel)) } }) }
+
+    if (showNewFolderDialog) {
+        val close = { showNewFolderDialog = false; docToMove = null }
+        AlertDialog(
+            onDismissRequest = close,
+            title = { Text(stringResource(R.string.new_folder_name)) },
+            text = { OutlinedTextField(value = renameText, onValueChange = { renameText = it }, singleLine = true, label = { Text(stringResource(R.string.dlg_folder_name)) }) },
+            confirmButton = {
+                TextButton(
+                    enabled = renameText.isNotBlank(),
+                    onClick = {
+                        viewModel.createFolder(renameText.trim(), docToMove?.id)
+                        // Pasta criada pelo "+": mostra a lista onde ela aparece.
+                        if (docToMove == null) {
+                            viewModel.setFilter("Tudo")
+                            if (currentTab != "Tudo") viewModel.setTab("Pasta")
+                        }
+                        close()
+                    }
+                ) { Text(stringResource(R.string.common_create), fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.common_cancel)) } }
+        )
+    } else docToMove?.let { doc ->
+        AlertDialog(
+            onDismissRequest = { docToMove = null },
+            title = { Text(stringResource(R.string.menu_move_to_folder)) },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    folders.filter { it.id != currentFolder?.id }.forEach { folder ->
+                        ListItem(
+                            headlineContent = { Text(folder.name) },
+                            leadingContent = { Icon(Icons.Default.Folder, contentDescription = null, tint = Indigo400) },
+                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                            modifier = Modifier.clickable { viewModel.moveToFolder(doc.id, folder.id); docToMove = null }
+                        )
+                    }
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.folder_create)) },
+                        leadingContent = { Icon(Icons.Default.CreateNewFolder, contentDescription = null, tint = Indigo600) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        modifier = Modifier.clickable { renameText = ""; showNewFolderDialog = true }
+                    )
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { docToMove = null }) { Text(stringResource(R.string.common_cancel)) } }
+        )
+    }
 
     // Excluir a pasta aberta, pelo ícone de lixeira da barra superior.
     if (showDeleteFolder) {
@@ -802,7 +906,7 @@ private fun decodeCoverScaled(file: File, targetWidth: Int = 600): android.graph
 @Composable
 private fun DocumentCoverCard(
     doc: DocumentSummary, isDragging: Boolean, isTarget: Boolean, inFolder: Boolean, currentFilter: String, context: android.content.Context,
-    onCardClick: () -> Unit, onOpenSplitScreen: () -> Unit, onSplitPdf: (() -> Unit)? = null, splitPdfLocked: Boolean = false,onToggleLock: () -> Unit, onRename: () -> Unit, onEditTags: () -> Unit, onDelete: () -> Unit, onRemoveFromFolder: () -> Unit, onMoveToTrash: () -> Unit, onRestore: () -> Unit, onToggleFavorite: () -> Unit, onUpdateReadingStatus: (String) -> Unit,
+    onCardClick: () -> Unit, onOpenSplitScreen: () -> Unit, onSplitPdf: (() -> Unit)? = null, splitPdfLocked: Boolean = false,onToggleLock: () -> Unit, onRename: () -> Unit, onEditTags: () -> Unit, onDelete: () -> Unit, onMoveToFolder: () -> Unit, onRemoveFromFolder: () -> Unit, onMoveToTrash: () -> Unit, onRestore: () -> Unit, onToggleFavorite: () -> Unit, onUpdateReadingStatus: (String) -> Unit,
     onGloballyPositioned: (Rect) -> Unit, onDragStart: (Offset) -> Unit, onDrag: (Offset) -> Unit, onDragEnd: () -> Unit
 ) {
     val dateFormat = remember { SimpleDateFormat("dd/MM/yy", Locale.getDefault()) }
@@ -944,6 +1048,7 @@ private fun DocumentCoverCard(
                                 DropdownMenuItem(text = { Text(stringResource(R.string.status_reading), fontWeight = if (doc.readingStatus == "READING") FontWeight.Bold else FontWeight.Normal) }, onClick = { expanded = false; onUpdateReadingStatus("READING") })
                                 DropdownMenuItem(text = { Text(stringResource(R.string.status_read), fontWeight = if (doc.readingStatus == "READ") FontWeight.Bold else FontWeight.Normal) }, onClick = { expanded = false; onUpdateReadingStatus("READ") })
                                 Divider()
+                                DropdownMenuItem(text = { Text(stringResource(R.string.menu_move_to_folder)) }, onClick = { expanded = false; onMoveToFolder() })
                                 if (inFolder) { DropdownMenuItem(text = { Text(stringResource(R.string.menu_remove_from_folder)) }, onClick = { expanded = false; onRemoveFromFolder() }) }
                                 DropdownMenuItem(text = { Text(stringResource(R.string.menu_move_to_trash)) }, onClick = { expanded = false; onMoveToTrash() })
                             }
@@ -989,8 +1094,10 @@ private fun CoverIconBackdrop(icon: @Composable () -> Unit) {
 }
 
 @Composable
-private fun EmptyLibrary(filter: String, tab: String) {
+private fun EmptyLibrary(filter: String, tab: String, searching: Boolean) {
     val message = when {
+        searching -> stringResource(R.string.reader_no_results)
+        filter.startsWith("Status:") -> stringResource(R.string.empty_status)
         filter == "Favoritos" -> stringResource(R.string.empty_no_favorites)
         filter == "Lixo" -> stringResource(R.string.empty_trash)
         filter.startsWith("Tag:") -> stringResource(R.string.empty_tag)
@@ -999,7 +1106,7 @@ private fun EmptyLibrary(filter: String, tab: String) {
         else -> stringResource(R.string.empty_library)
     }
     val subtitle = when {
-        filter == "Lixo" || filter.startsWith("Tag:") -> ""
+        searching || filter == "Lixo" || filter.startsWith("Tag:") || filter.startsWith("Status:") -> ""
         else -> stringResource(R.string.empty_add_hint)
     }
 
@@ -1283,6 +1390,9 @@ private fun filterLabel(filter: String): String = when (filter) {
     "Recentes" -> stringResource(R.string.drawer_recent)
     "Favoritos" -> stringResource(R.string.drawer_favorites)
     "Lixo" -> stringResource(R.string.drawer_trash)
+    "Status:TO_READ" -> stringResource(R.string.status_to_read)
+    "Status:READING" -> stringResource(R.string.status_reading)
+    "Status:READ" -> stringResource(R.string.status_read)
     else -> filter
 }
 

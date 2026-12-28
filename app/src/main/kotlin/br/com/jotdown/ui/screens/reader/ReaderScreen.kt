@@ -29,6 +29,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -64,9 +66,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.*
 import br.com.jotdown.MultiReaderActivity
 import br.com.jotdown.R
@@ -251,7 +257,26 @@ fun ReaderScreen(
     }
     // Global toggles from Settings: passive pens report as Touch, so they need this.
     // Sub-options only take effect with drawWithFinger (same dependency as in Settings).
-    val drawWithFinger = prefs.getBoolean("draw_with_finger", false)
+    var fingerJustEnabled by remember { mutableStateOf(false) }
+    val drawWithFinger = fingerJustEnabled || prefs.getBoolean("draw_with_finger", false)
+    var fingerHintShown by remember { mutableStateOf(false) }
+    // Quem já desenhou com caneta usa o dedo só para rolar: não precisa do aviso.
+    fun showFingerHint() {
+        if (fingerHintShown || prefs.getBoolean("stylus_seen", false)) return
+        fingerHintShown = true
+        coroutineScope.launch {
+            val result = snackbarHostState.showSnackbar(
+                message = context.getString(R.string.reader_finger_hint),
+                actionLabel = context.getString(R.string.common_enable),
+                withDismissAction = true,
+                duration = SnackbarDuration.Long
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                prefs.edit().putBoolean("draw_with_finger", true).apply()
+                fingerJustEnabled = true
+            }
+        }
+    }
     val doubleTapToDeselect = drawWithFinger && prefs.getBoolean("double_tap_to_deselect", false)
     val twoFingerScroll = drawWithFinger && prefs.getBoolean("two_finger_scroll", false)
     val twoThreeFingerUndo = prefs.getBoolean("two_three_finger_undo", true)
@@ -300,7 +325,10 @@ fun ReaderScreen(
         }
     }
 
+    // "last_": página que o contador mostra. "anchor_" + "scroll_offset_": a primeira visível e quanto dela já
+    // rolou, para reabrir no ponto exato.
     val savedInitialPage = remember(docId) { prefs.getInt("last_$docId", 1).coerceAtLeast(1) }
+    val savedAnchorPage = remember(docId) { prefs.getInt("anchor_$docId", savedInitialPage).coerceAtLeast(1) }
     val initialScrollOffset = remember(docId) { prefs.getInt("scroll_offset_$docId", 0).coerceAtLeast(0) }
 
     var numPages        by remember { mutableIntStateOf(0) }
@@ -310,6 +338,7 @@ fun ReaderScreen(
     var showHighlightNote by remember { mutableStateOf(false) }
     var selectedHighlightId by remember { mutableStateOf<Long?>(null) }
     var editingHighlight by remember { mutableStateOf<HighlightEntity?>(null) }
+    var deletingHighlightId by remember { mutableStateOf<Long?>(null) }
     var showPagePaddingDialog by remember { mutableStateOf(false) }
     var showAppearanceDialog by remember { mutableStateOf(false) }
     var showPageGrid by remember { mutableStateOf(false) }
@@ -374,8 +403,10 @@ fun ReaderScreen(
     }
     var isSearchActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    BackHandler(enabled = isSearchActive) { isSearchActive = false; searchQuery = "" }
     var pdfSearchResults by remember { mutableStateOf<List<br.com.jotdown.util.PdfSearchResult>>(emptyList()) }
     var isPdfSearching by remember { mutableStateOf(false) }
+    var pdfHasNoText by remember { mutableStateOf(false) }
     var activeSearchQuery by remember { mutableStateOf("") }
     var toolOptionsOpen by remember { mutableStateOf(false) }
     var activeSearchHits by remember { mutableStateOf<List<br.com.jotdown.util.PdfSearchResult>>(emptyList()) }
@@ -397,7 +428,9 @@ fun ReaderScreen(
         }
         isPdfSearching = true
         kotlinx.coroutines.delay(350)
-        pdfSearchResults = br.com.jotdown.util.PdfSearchUtil.search(file, searchQuery)
+        val results = br.com.jotdown.util.PdfSearchUtil.search(file, searchQuery)
+        pdfHasNoText = results == null
+        pdfSearchResults = results.orEmpty()
         isPdfSearching = false
     }
 
@@ -497,7 +530,7 @@ fun ReaderScreen(
                 exit = slideOutHorizontally() + fadeOut()
             ) {
                 ReaderTopBar(
-                    annotationCount = annotations.size,
+                    annotationCount = annotations.size + highlights.size,
                     isFullscreen = isFullscreen,
                     isSearchActive = isSearchActive,
                     searchQuery = searchQuery,
@@ -671,6 +704,7 @@ fun ReaderScreen(
                     numPages        = numPages,
                     currentPage     = currentPage,
                     initialPage     = savedInitialPage.coerceIn(1, numPages),
+                    initialAnchorPage = savedAnchorPage.coerceIn(1, numPages),
                     activeTool      = activeTool,
                     strokeColor     = strokeColor,
                     annotations     = annotations,
@@ -714,6 +748,7 @@ fun ReaderScreen(
                         seekAndPlayAudio(audioId, timestampMs)
                     },
                     onDoubleTapDeselect = { viewModel.setActiveTool(Tool.NONE) },
+                    onFingerIgnored = { showFingerHint() },
                     onScrollDone    = {
                         val jumpedPage = scrollToPage
                         scrollToPage = 0
@@ -722,6 +757,7 @@ fun ReaderScreen(
                             if (docId.isNotBlank()) {
                                 prefs.edit()
                                     .putInt("last_$docId", jumpedPage)
+                                    .putInt("anchor_$docId", jumpedPage)
                                     .putInt("scroll_offset_$docId", 0)
                                     .apply()
                             }
@@ -738,12 +774,13 @@ fun ReaderScreen(
                     },
                     onTapHighlight = { hl -> editingHighlight = hl },
                     onDictionaryRequest = { _, text -> viewModel.captureForDictionary(text) },
-                    onScrollChange  = { page, offset ->
+                    onScrollChange  = { page, anchorPage, offset ->
                         if (hasRestoredInitialPage && scrollToPage == 0) {
                             viewModel.setCurrentPage(page)
                             if (docId.isNotBlank()) {
                                 prefs.edit()
                                     .putInt("last_$docId", page)
+                                    .putInt("anchor_$docId", anchorPage)
                                     .putInt("scroll_offset_$docId", offset)
                                     .apply()
                             }
@@ -760,6 +797,7 @@ fun ReaderScreen(
                     },
                     onSaveDrawing   = { page, json ->
                         lastEditedPage = page
+                        if (!drawWithFinger) prefs.edit().putBoolean("stylus_seen", true).apply()
                         viewModel.saveDrawing(page, json)
                         showTip(
                             ("undo_gesture" to R.string.tip_undo_gesture).takeIf { twoThreeFingerUndo },
@@ -842,7 +880,12 @@ fun ReaderScreen(
                             }
                         }
                         if (matchingAnns.isEmpty() && matchingHighs.isEmpty() && pdfSearchResults.isEmpty() && !isPdfSearching) {
-                            item { Text(stringResource(R.string.reader_no_results), modifier = Modifier.padding(16.dp)) }
+                            val messageRes = when {
+                                !isTextFormat && searchQuery.trim().length < 3 -> R.string.reader_search_min_chars
+                                !isTextFormat && pdfHasNoText -> R.string.reader_search_scanned
+                                else -> R.string.reader_no_results
+                            }
+                            item { Text(stringResource(messageRes), modifier = Modifier.padding(16.dp)) }
                         }
                         if (pdfSearchResults.isNotEmpty()) {
                             item {
@@ -1037,7 +1080,7 @@ fun ReaderScreen(
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                             ) {
                                 Text(stringResource(R.string.reader_pdf_page_of, currentPage, numPages), color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = 0.7f), fontSize = 10.sp)
-                                Text(stringResource(R.string.reader_doc_page_of, currentPage + pageOffset, numPages), color = MaterialTheme.colorScheme.inverseOnSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Text(stringResource(R.string.reader_page_n, currentPage + pageOffset), color = MaterialTheme.colorScheme.inverseOnSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                             }
                         }
 
@@ -1094,12 +1137,43 @@ fun ReaderScreen(
     }
 
     if (showOffsetDialog) {
-        var input by remember { mutableStateOf((currentPage + pageOffset).toString()) }
+        var input by remember { mutableStateOf("") }
+        var renumbering by remember { mutableStateOf(false) }
+        val number = input.toIntOrNull()
         AlertDialog(
             onDismissRequest = { showOffsetDialog = false },
-            title = { Text(stringResource(R.string.reader_sync_page_title)) },
-            text = { OutlinedTextField(value = input, onValueChange = { input = it }, label = { Text(stringResource(R.string.reader_printed_page_number)) }) },
-            confirmButton = { Button(onClick = { pageOffset = (input.toIntOrNull() ?: currentPage) - currentPage; prefs.edit().putInt("page_offset_$docId", pageOffset).apply(); showOffsetDialog = false }) { Text(stringResource(R.string.common_ok)) } }
+            title = { Text(stringResource(if (renumbering) R.string.reader_sync_page_title else R.string.reader_go_to_page)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (renumbering) Text(stringResource(R.string.reader_sync_page_explain, currentPage))
+                    OutlinedTextField(
+                        value = input,
+                        onValueChange = { input = it },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        label = { Text(stringResource(if (renumbering) R.string.reader_printed_page_number else R.string.reader_page_number)) },
+                        placeholder = { Text((currentPage + pageOffset).toString()) }
+                    )
+                    if (!renumbering) {
+                        TextButton(onClick = { renumbering = true; input = "" }) { Text(stringResource(R.string.reader_sync_page_open)) }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = number != null && (renumbering || number - pageOffset in 1..numPages),
+                    onClick = {
+                        if (renumbering) {
+                            pageOffset = number!! - currentPage
+                            prefs.edit().putInt("page_offset_$docId", pageOffset).apply()
+                        } else {
+                            jumpTo(number!! - pageOffset)
+                        }
+                        showOffsetDialog = false
+                    }
+                ) { Text(stringResource(if (renumbering) R.string.common_save else R.string.reader_go)) }
+            },
+            dismissButton = { TextButton(onClick = { showOffsetDialog = false }) { Text(stringResource(R.string.common_cancel)) } }
         )
     }
 
@@ -1126,6 +1200,7 @@ fun ReaderScreen(
     if (showAnnotations) {
         AnnotationSheet(
             annotations = annotations,
+            highlights = highlights,
             pageOffset = pageOffset,
             onDismiss = { showAnnotations = false },
             onDelete = { id -> viewModel.deleteAnnotation(id) },
@@ -1169,6 +1244,15 @@ fun ReaderScreen(
                         ocrResult = null
                         pendingOcrRectsJson = ""
                         viewModel.setActiveTool(Tool.NONE)
+                        snackbarHostState.currentSnackbarData?.dismiss()
+                        coroutineScope.launch {
+                            val result = snackbarHostState.showSnackbar(
+                                message = context.getString(R.string.reader_highlight_saved),
+                                actionLabel = context.getString(R.string.common_view),
+                                duration = SnackbarDuration.Long
+                            )
+                            if (result == SnackbarResult.ActionPerformed) showAnnotations = true
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = Indigo600)
                 ) { Text(stringResource(R.string.reader_save_highlight)) }
@@ -1177,6 +1261,10 @@ fun ReaderScreen(
                 TextButton(onClick = { ocrResult = null; pendingOcrRectsJson = ""; viewModel.setActiveTool(Tool.NONE) }) { Text(stringResource(R.string.common_cancel)) }
             }
         )
+    }
+
+    deletingHighlightId?.let { id ->
+        ConfirmDeleteDialog(R.string.highlight_delete_confirm, onConfirm = { viewModel.deleteHighlight(id) }, onDismiss = { deletingHighlightId = null })
     }
 
     if (editingHighlight != null) {
@@ -1218,7 +1306,7 @@ fun ReaderScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     TextButton(
                         onClick = {
-                            viewModel.deleteHighlight(hl.id)
+                            deletingHighlightId = hl.id
                             editingHighlight = null
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
@@ -1382,7 +1470,7 @@ fun ReaderScreen(
                             onClick = { viewModel.setDictionaryLanguage("en") },
                             label = { Text(stringResource(R.string.dict_en_chip)) }
                         )
-                        Spacer(Modifier.width(16.dp))
+                        Spacer(Modifier.width(8.dp))
                         FilterChip(
                             selected = currentLang == "pt",
                             onClick = { viewModel.setDictionaryLanguage("pt") },
@@ -1682,19 +1770,27 @@ fun ReaderScreen(
     if (showAbntDialog && document != null) {
         AlertDialog(
             onDismissRequest = { showAbntDialog = false },
-            title = { Text(stringResource(R.string.abnt_citation_title)) },
+            title = { Text(stringResource(R.string.meta_abnt_reference)) },
             text = {
-                val abntText = AbntUtil.format(document!!)
-                OutlinedTextField(
-                    value = abntText,
-                    onValueChange = {},
-                    readOnly = true,
-                    modifier = Modifier.fillMaxWidth().height(150.dp)
-                )
+                SelectionContainer {
+                    Text(
+                        buildAnnotatedString {
+                            // Os trechos entre "**" são o destaque em negrito que a ABNT pede.
+                            AbntUtil.format(document!!).split("**").forEachIndexed { i, part ->
+                                if (i % 2 == 1) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(part) } else append(part)
+                            }
+                        }
+                    )
+                }
             },
             confirmButton = {
-                Button(onClick = { showAbntDialog = false }) { Text(stringResource(R.string.common_ok)) }
-            }
+                Button(onClick = {
+                    val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("ABNT", AbntUtil.format(document!!).replace("**", "")))
+                    showAbntDialog = false
+                }) { Text(stringResource(R.string.common_copy)) }
+            },
+            dismissButton = { TextButton(onClick = { showAbntDialog = false }) { Text(stringResource(R.string.common_close)) } }
         )
     }
 
@@ -2202,7 +2298,7 @@ fun BookmarkItem(bookmark: br.com.jotdown.util.PdfBookmark, depth: Int, onPageSe
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PdfViewer(
-    pdfFile: File, numPages: Int, currentPage: Int, initialPage: Int = 1, activeTool: Tool, strokeColor: Int,
+    pdfFile: File, numPages: Int, currentPage: Int, initialPage: Int = 1, initialAnchorPage: Int = initialPage, activeTool: Tool, strokeColor: Int,
     annotations: List<AnnotationEntity>, highlights: List<HighlightEntity>, drawings: List<DrawingEntity>,
     scrollToPage: Int, undoTrigger: Long, redoTrigger: Long, targetUndoPage: Int, strokeWidthMultiplier: Float,
     pdfRenderer: PdfRenderer?, renderMutex: Mutex,
@@ -2224,7 +2320,7 @@ fun PdfViewer(
     onQuickHighlight: (Int, String, String, String, String) -> Unit,
     onTapHighlight: (HighlightEntity) -> Unit,
     onDictionaryRequest: (Int, String) -> Unit,
-    onScrollChange: (Int, Int) -> Unit,
+    onScrollChange: (page: Int, anchorPage: Int, offset: Int) -> Unit,
     onAddAnnotation: (Int, Float, Float) -> Unit, onOpenAnnotation: (AnnotationEntity) -> Unit, onSaveDrawing: (Int, String) -> Unit,
     onUndo: () -> Unit = {},
     onRedo: () -> Unit = {},
@@ -2233,6 +2329,7 @@ fun PdfViewer(
     doubleTapToDeselect: Boolean = false,
     twoFingerScroll: Boolean = false,
     onDoubleTapDeselect: () -> Unit = {},
+    onFingerIgnored: () -> Unit = {},
     activeRecordingId: Long? = null,
     recordingElapsedMs: Long = 0L,
     playingRecordingId: Long? = null,
@@ -2298,6 +2395,8 @@ fun PdfViewer(
                                     2 -> onUndoRef()
                                     3 -> onRedoRef()
                                 }
+                                // Senão o último dedo a sair contaria como um toque na página.
+                                if (maxPointers > 1) changes.forEach { it.consume() }
                             }
                             break
                         }
@@ -2338,7 +2437,7 @@ fun PdfViewer(
             }
 
             LaunchedEffect(pagerState.currentPage) {
-                onScrollChange(pagerState.currentPage + 1, 0)
+                onScrollChange(pagerState.currentPage + 1, pagerState.currentPage + 1, 0)
             }
 
             HorizontalPager(
@@ -2388,6 +2487,7 @@ fun PdfViewer(
                         doubleTapToDeselect = doubleTapToDeselect,
                         twoFingerScroll = twoFingerScroll,
                         onDoubleTapDeselect = onDoubleTapDeselect,
+                        onFingerIgnored = onFingerIgnored,
                         onOcrSuccess = { text, rectsJson -> onOcrSuccess(pageNumber, text, rectsJson) },
                         onQuickHighlight = { text, rectsJson, style, colorHex ->
                             onQuickHighlight(pageNumber, text, rectsJson, style, colorHex)
@@ -2411,10 +2511,11 @@ fun PdfViewer(
             }
         } else {
             // Inicia o LazyList com a página e a exata altura da rolagem do último acesso
-            val startPage = (if (currentPage > 1) currentPage else initialPage)
+            val resumes = currentPage <= 1 || currentPage == initialPage
+            val startPage = (if (resumes) initialAnchorPage else currentPage)
                 .minus(1)
                 .coerceIn(0, (numPages - 1).coerceAtLeast(0))
-            val startOffset = if (currentPage <= 1 || currentPage == initialPage) initialScrollOffset else 0
+            val startOffset = if (resumes) initialScrollOffset else 0
             val listState = rememberLazyListState(
                 initialFirstVisibleItemIndex = startPage,
                 initialFirstVisibleItemScrollOffset = startOffset
@@ -2428,8 +2529,18 @@ fun PdfViewer(
             }
 
             // Dispara atualizações de scroll em tempo real
-            LaunchedEffect(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
-                onScrollChange(listState.firstVisibleItemIndex + 1, listState.firstVisibleItemScrollOffset)
+            // A página do contador é a que ocupa mais espaço na tela; no fim do documento, a última.
+            val mainPage by remember(listState) {
+                derivedStateOf {
+                    val info = listState.layoutInfo
+                    val end = info.viewportEndOffset - info.afterContentPadding
+                    val item = if (listState.canScrollBackward && !listState.canScrollForward) info.visibleItemsInfo.lastOrNull()
+                    else info.visibleItemsInfo.maxByOrNull { minOf(it.offset + it.size, end) - maxOf(it.offset, 0) }
+                    (item?.index ?: listState.firstVisibleItemIndex) + 1
+                }
+            }
+            LaunchedEffect(mainPage, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset) {
+                onScrollChange(mainPage, listState.firstVisibleItemIndex + 1, listState.firstVisibleItemScrollOffset)
             }
 
             LazyColumn(
@@ -2473,6 +2584,7 @@ fun PdfViewer(
                         doubleTapToDeselect = doubleTapToDeselect,
                         twoFingerScroll = twoFingerScroll,
                         onDoubleTapDeselect = onDoubleTapDeselect,
+                        onFingerIgnored = onFingerIgnored,
                         onOcrSuccess = { text, rectsJson -> onOcrSuccess(pageNumber, text, rectsJson) },
                         onQuickHighlight = { text, rectsJson, style, colorHex ->
                             onQuickHighlight(pageNumber, text, rectsJson, style, colorHex)
@@ -2526,6 +2638,7 @@ fun PdfPage(
     doubleTapToDeselect: Boolean = false,
     twoFingerScroll: Boolean = false,
     onDoubleTapDeselect: () -> Unit = {},
+    onFingerIgnored: () -> Unit = {},
     activeRecordingId: Long? = null,
     recordingElapsedMs: Long = 0L,
     playingRecordingId: Long? = null,
@@ -2563,6 +2676,8 @@ fun PdfPage(
     var dragAction by remember { mutableStateOf("NEW") }
     var initialRect by remember { mutableStateOf<Rect?>(null) }
     val selectionRectRef = rememberUpdatedState(selectionRect)
+    // Falso enquanto o dedo ainda desenha a seleção.
+    var selectionReady by remember { mutableStateOf(false) }
     var searchMatchRects by remember { mutableStateOf<List<NormRect>>(emptyList()) }
 
     LaunchedEffect(activeTool) { if (activeTool != Tool.SELECT && activeTool != Tool.DICTIONARY) selectionRect = null }
@@ -2635,12 +2750,7 @@ fun PdfPage(
                             } finally {
                                 page.close()
                             }
-                            // Troca de zoom re-renderiza a página: o bitmap anterior
-                            // vira lixo de 14 MB. Libera depois que o novo já está
-                            // publicado, para nunca reciclar o que ainda é desenhado.
-                            val anterior = bitmap
                             bitmap = bmp
-                            anterior?.recycle()
                         }
                     } catch (e: Exception) {
                         // Sem isto, um render que falha deixa a página em branco e
@@ -2665,6 +2775,9 @@ fun PdfPage(
         ) {
             val bmp = bitmap
             if (bmp != null && !bmp.isRecycled) {
+                // Zoom e giro re-renderizam a página: o bitmap anterior vira lixo de 14 MB. Só é liberado
+                // quando a composição já trocou de imagem; antes disso a tela ainda pode desenhá-lo.
+                DisposableEffect(bmp) { onDispose { bmp.recycle() } }
                 val pdfHeightPx = (pdfBmpW.toFloat() * bmp.height.toFloat() / bmp.width.coerceAtLeast(1))
                     .roundToInt().coerceAtLeast(1)
                 val totalHeightPx = (pdfHeightPx * (1f + paddingSpec.extraBottomFraction))
@@ -2938,6 +3051,7 @@ fun PdfPage(
                         doubleTapToDeselect = doubleTapToDeselect,
                         twoFingerScroll = twoFingerScroll,
                         onDoubleTapDeselect = onDoubleTapDeselect,
+                        onFingerIgnored = onFingerIgnored,
                         onAddAnnotation = onAddAnnotation, onOpenAnnotation = onOpenAnnotation, onSaveDrawing = onSaveDrawing,
                         activeRecordingId = activeRecordingId,
                         recordingElapsedMs = recordingElapsedMs,
@@ -2972,6 +3086,7 @@ fun PdfPage(
                                         initialRect = rect
                                         if (dragAction == "NEW") {
                                             startOffset = offset
+                                            selectionReady = false
                                             selectionRect = Rect(offset, offset)
                                         } else if (dragAction == "MOVE") {
                                             startOffset = offset
@@ -3006,13 +3121,38 @@ fun PdfPage(
                                             }
                                         }
                                     },
-                                    onDragEnd = { startOffset = null; dragAction = "NEW" }
+                                    onDragCancel = { selectionReady = true },
+                                    onDragEnd = {
+                                        // Riscar uma linha com o dedo deixa um retângulo baixo demais para pegar o texto.
+                                        selectionRect = selectionRect?.let { r ->
+                                            val dx = ((40f - r.width) / 2f).coerceAtLeast(0f)
+                                            val dy = ((40f - r.height) / 2f).coerceAtLeast(0f)
+                                            Rect(r.left - dx, r.top - dy, r.right + dx, r.bottom + dy)
+                                        }
+                                        selectionReady = true
+                                        startOffset = null
+                                        dragAction = "NEW"
+                                    }
                                 )
+                            }.pointerInput(pdfBmpW, pdfHeightPx) {
+                                // Tocar numa palavra a seleciona.
+                                detectTapGestures { tap ->
+                                    coroutineScope.launch {
+                                        val x = tap.x / pdfBmpW
+                                        val y = tap.y / pdfHeightPx
+                                        val word = PdfTextLayerUtil.getWordBoxes(pdfFile, pageNumber)
+                                            .firstOrNull { x in it.rect.left..it.rect.right && y in it.rect.top..it.rect.bottom }
+                                            ?.rect ?: return@launch
+                                        selectionRect = Rect(word.left * pdfBmpW, word.top * pdfHeightPx, word.right * pdfBmpW, word.bottom * pdfHeightPx)
+                                        selectionReady = true
+                                    }
+                                }
                             }) {
                                 selectionRect?.let {
                                     drawRect(color = Color(0xFF3B82F6).copy(alpha = 0.3f), topLeft = it.topLeft, size = it.size)
                                     drawRect(color = Color(0xFF3B82F6), topLeft = it.topLeft, size = it.size, style = Stroke(width = 2.dp.toPx()))
-                                    val r = 8.dp.toPx()
+                                    // Alças menores numa seleção pequena, para não cobrirem a palavra.
+                                    val r = (it.minDimension / 4f).coerceIn(3.dp.toPx(), 8.dp.toPx())
                                     val blue = Color(0xFF3B82F6)
                                     drawCircle(Color.White, r, it.topLeft); drawCircle(blue, r, it.topLeft, style = Stroke(4f))
                                     drawCircle(Color.White, r, it.topRight); drawCircle(blue, r, it.topRight, style = Stroke(4f))
@@ -3022,7 +3162,7 @@ fun PdfPage(
                             }
 
                             selectionRect?.let { rect ->
-                                if (rect.width > 40f && rect.height > 40f) {
+                                if (selectionReady) {
                                     val isNearBottom = rect.bottom + 150 > pdfHeightPx
                                     val yOffset = if (isNearBottom) {
                                         maxOf(0, rect.top.toInt() - 120)
@@ -3175,6 +3315,7 @@ fun DrawingLayer(
     doubleTapToDeselect: Boolean = false,
     twoFingerScroll: Boolean = false,
     onDoubleTapDeselect: () -> Unit = {},
+    onFingerIgnored: () -> Unit = {},
     activeRecordingId: Long? = null,
     recordingElapsedMs: Long = 0L,
     playingRecordingId: Long? = null,
@@ -3221,6 +3362,7 @@ fun DrawingLayer(
     val onAddAnnotationRef by rememberUpdatedState(onAddAnnotation)
     val onSaveDrawingRef by rememberUpdatedState(onSaveDrawing)
     val onDoubleTapDeselectRef by rememberUpdatedState(onDoubleTapDeselect)
+    val onFingerIgnoredRef by rememberUpdatedState(onFingerIgnored)
     val holdToShapeRef by rememberUpdatedState(holdToShape)
     val activeRecordingIdRef by rememberUpdatedState(activeRecordingId)
     val recordingElapsedMsRef by rememberUpdatedState(recordingElapsedMs)
@@ -3339,7 +3481,9 @@ fun DrawingLayer(
                 .matchParentSize()
                 .onGloballyPositioned { canvasCoords = it }
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
-                .pointerInput(
+                // Sem ferramenta de desenho não pode haver pointerInput aqui, nem vazio: esta camada cobre a página
+                // e engoliria o toque nos fichamentos, nas fitas e no texto.
+                .then(if (activeTool == Tool.NONE || activeTool == Tool.SELECT || activeTool == Tool.DICTIONARY) Modifier else Modifier.pointerInput(
                     activeTool,
                     strokeColor,
                     strokeWidthMultiplier,
@@ -3351,8 +3495,6 @@ fun DrawingLayer(
                     stylusButtonAction,
                     holdToShape
                 ) {
-                    if (activeTool == Tool.NONE || activeTool == Tool.SELECT || activeTool == Tool.DICTIONARY) return@pointerInput
-
                     if (activeTool == Tool.ANNOTATION) {
                         // Toque em espaço vazio → nova anotação em coordenadas lógicas.
                         // Toque em balão existente → tratado pelo composable clicável abaixo.
@@ -3382,6 +3524,7 @@ fun DrawingLayer(
                         // Default: só stylus desenha, dedo rola (palm rejection). Com
                         // drawWithFinger, Touch (dedo/caneta passiva) também desenha.
                         if (!drawWithFinger && down.type != PointerType.Stylus && down.type != PointerType.Eraser) {
+                            onFingerIgnoredRef()
                             return@awaitEachGesture
                         }
 
@@ -3719,7 +3862,7 @@ fun DrawingLayer(
                         currentPath = null
                         eraserCursorPos = null
                     }
-                }
+                })
         ) {
             scale(scaleX = visualScale, scaleY = visualScale, pivot = Offset.Zero) {
                 paths.forEachIndexed { idx, path ->

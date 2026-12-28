@@ -67,6 +67,10 @@ fun AudioNotesBar(
     modifier: Modifier = Modifier
 ) {
     var showPicker by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<AudioRecordingEntity?>(null) }
+    pendingDelete?.let { rec ->
+        ConfirmDeleteDialog(R.string.audio_delete_confirm, onConfirm = { onDeleteRecording(rec) }, onDismiss = { pendingDelete = null })
+    }
 
     val activeDurationMs = remember(selectedRecording, playingRecordingId, playbackDurationMs) {
         if (selectedRecording != null && playingRecordingId == selectedRecording.id && playbackDurationMs > 0L) {
@@ -241,7 +245,7 @@ fun AudioNotesBar(
 
                 if (!isRecording && selectedRecording != null) {
                     IconButton(
-                        onClick = { onDeleteRecording(selectedRecording) },
+                        onClick = { pendingDelete = selectedRecording },
                         modifier = Modifier.size(32.dp)
                     ) {
                         Icon(

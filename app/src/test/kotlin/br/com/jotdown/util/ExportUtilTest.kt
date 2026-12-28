@@ -372,4 +372,17 @@ class ExportUtilTest {
         assertTrue(md.contains("## Referência ABNT"))
         assertTrue(md.contains("## Referência APA (7ª ed.)"))
     }
+
+    @Test
+    fun fichamentoToPlainText_removesMarkdownButKeepsTheReadersOwnAsterisks() {
+        val markdown = "## Fichamento\n\n**Referência (ABNT):** SILVA, A. **Obra**. 2020.\n\n" +
+            "**Referência (APA 7ª ed.):** Silva, A. (2020). *Obra*.\n\n## Destaques\n" +
+            "[1] > custo 3 * 4 > 10 (SILVA, 2020, p. 5)\n"
+        assertEquals(
+            "Fichamento\n\nReferência (ABNT): SILVA, A. Obra. 2020.\n\n" +
+                "Referência (APA 7ª ed.): Silva, A. (2020). Obra.\n\nDestaques\n" +
+                "[1] custo 3 * 4 > 10 (SILVA, 2020, p. 5)\n",
+            ExportUtil.fichamentoToPlainText(markdown)
+        )
+    }
 }

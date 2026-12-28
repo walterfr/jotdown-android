@@ -20,18 +20,17 @@
     <string name="drawer_all">Tudo</string>
     <string name="drawer_recent">Recentes</string>
     <string name="drawer_favorites">Favoritos</string>
-    <string name="drawer_trash">Lixo</string>
-    <string name="drawer_my_labels">Meus Rótulos</string>
+    <string name="drawer_trash">Lixeira</string>
+    <string name="drawer_my_labels">Minhas Etiquetas</string>
     <string name="drawer_reading">Leitura</string>
     <string name="drawer_settings_cloud">Configurações e Nuvem</string>
     <string name="drawer_about">Sobre</string>
 
     <!-- Library -->
-    <string name="lib_title">A Minha Biblioteca</string>
+    <string name="lib_title">Biblioteca</string>
     <string name="lib_search_placeholder">Buscar arquivos…</string>
     <string name="lib_close_search">Fechar Busca</string>
     <string name="lib_syncing">Sincronizando…</string>
-    <string name="lib_synced">Sincronizado</string>
     <string name="lib_sort">Ordenar</string>
     <string name="status_to_read">Para ler</string>
     <string name="status_reading">Lendo</string>
@@ -41,10 +40,10 @@
     <string name="sort_za">Z-A</string>
     <string name="sort_annotated">Fichamentos</string>
     <string name="sort_favorites">Favoritos</string>
-    <string name="menu_export_backup_cloud">Exportar Backup (Nuvem/Apps)</string>
-    <string name="menu_export_backup_offline">Exportar Backup (Offline/Memória)</string>
+    <string name="menu_export_backup_cloud">Enviar Backup para Outro App</string>
+    <string name="menu_export_backup_offline">Salvar Backup no Aparelho</string>
     <string name="menu_import_backup">Importar Backup</string>
-    <string name="fab_import_pdf">Importar PDF</string>
+    <string name="fab_import_pdf">Importar Arquivo</string>
     <string name="fab_new_notebook">Novo Caderno</string>
     <string name="tab_all">Tudo</string>
     <string name="tab_pdf">PDF</string>
@@ -52,28 +51,28 @@
     <string name="tab_folder">Pasta</string>
     <string name="tab_drive">Drive</string>
     <string name="lib_stats">%1$d Cit. • %2$d Notas</string>
-    <string name="lib_read_prefix">Lido: %1$s</string>
+    <string name="lib_read_prefix">Aberto: %1$s</string>
     <string name="lib_cover_desc">Capa do PDF</string>
     <string name="lib_favorite">Favoritar</string>
     <string name="menu_restore">Restaurar</string>
     <string name="menu_delete_permanently">Apagar Definitivamente</string>
     <string name="menu_remove_from_folder">Remover da Pasta</string>
-    <string name="menu_move_to_trash">Mover para o Lixo</string>
+    <string name="menu_move_to_trash">Mover para a Lixeira</string>
 
     <!-- Empty states -->
     <string name="empty_no_favorites">Nenhum PDF favoritado.</string>
     <string name="empty_trash">A lixeira está vazia.</string>
-    <string name="empty_tag">Nenhum texto encontrado para esta etiqueta.</string>
+    <string name="empty_tag">Nenhum documento com esta etiqueta.</string>
     <string name="empty_folders">Nenhuma pasta criada.</string>
     <string name="empty_notes">Nenhum caderno ou PDF fichado.</string>
-    <string name="empty_library">A sua estante está vazia.</string>
+    <string name="empty_library">Sua estante está vazia.</string>
     <string name="empty_add_hint">Toque em + para adicionar</string>
 
     <!-- Dialogs -->
     <string name="dlg_new_notebook_title">Novo Caderno em Branco</string>
     <string name="dlg_notebook_title_label">Título do Caderno</string>
     <string name="default_notebook_title">Caderno Sem Título</string>
-    <string name="dlg_sheet_template">Template de Folha:</string>
+    <string name="dlg_sheet_template">Modelo de folha:</string>
     <string name="template_lined">Pautado</string>
     <string name="template_grid">Quadriculado</string>
     <string name="template_notes">Fichamento</string>
@@ -85,11 +84,11 @@
     <string name="dlg_rename_label">Renomear Etiqueta</string>
     <string name="dlg_new_label_name">Novo nome (em todos os arquivos)</string>
     <string name="dlg_delete_permanently_title">Apagar Definitivamente?</string>
-    <string name="dlg_delete_permanently_msg">"\"%1$s\" será removido permanentemente do tablet."</string>
-    <string name="dlg_edit_labels">Editar Rótulos</string>
-    <string name="dlg_labels_hint">Separe os rótulos por vírgula.</string>
-    <string name="dlg_labels">Rótulos</string>
-    <string name="dlg_import_backup_warning">ATENÇÃO: A sua biblioteca atual será substituída.</string>
+    <string name="dlg_delete_permanently_msg">"\"%1$s\" será apagado definitivamente deste aparelho."</string>
+    <string name="dlg_edit_labels">Editar Etiquetas</string>
+    <string name="dlg_labels_hint">Separe as etiquetas por vírgula.</string>
+    <string name="dlg_labels">Etiquetas</string>
+    <string name="dlg_import_backup_warning">ATENÇÃO: sua biblioteca atual será substituída.</string>
     <string name="dlg_import_confirm">Sim, Importar</string>
     <string name="dlg_delete_folder_title">Apagar Pasta?</string>
     <string name="dlg_delete_folder_msg">Os PDFs voltarão para a biblioteca principal.</string>
@@ -202,24 +201,22 @@
     <string name="reader_return_to_page">Voltar à página %1$d</string>
     <string name="reader_tap_to_annotate">Toque onde deseja adicionar uma anotação</string>
     <string name="reader_pdf_page_of">PDF %1$d de %2$d</string>
-    <string name="reader_doc_page_of">Doc %1$d de %2$d</string>
-    <string name="reader_sync_page_title">Sincronizar Página</string>
+    <string name="reader_sync_page_title">Acertar Numeração</string>
     <string name="reader_printed_page_number">Número impresso na folha</string>
     <string name="reader_review_ocr_title">Revisar Texto Extraído</string>
     <string name="reader_save_highlight">Salvar Fichamento</string>
     <string name="annot_new_title">Nova Anotação</string>
-    <string name="annot_view_title">Consultar Anotação</string>
-    <string name="annot_write_here">Escreva a sua nota aqui…</string>
-    <string name="annot_save_postit">Guardar Post-it</string>
-    <string name="abnt_citation_title">Citação ABNT</string>
+    <string name="annot_view_title">Ver Anotação</string>
+    <string name="annot_write_here">Escreva sua nota aqui…</string>
+    <string name="annot_save_postit">Salvar Post-it</string>
     <string name="export_notes_title">Exportar Notas</string>
     <string name="export_notes_msg">Seu fichamento contém aproximadamente %1$d palavras.\n\nDeseja exportar as notas para Markdown?</string>
     <string name="export_markdown_chooser">Exportar Markdown</string>
 
     <!-- Dictionary -->
     <string name="dict_title">📖 Dicionário</string>
-    <string name="dict_en_chip">🇺🇸 EN → PT (Tradução)</string>
-    <string name="dict_pt_chip">🇧🇷 PT → PT (Definição)</string>
+    <string name="dict_en_chip">🇺🇸 EN → PT</string>
+    <string name="dict_pt_chip">🇧🇷 PT → PT</string>
     <string name="dict_searching">Buscando \'%1$s\'…</string>
     <string name="dict_downloading">Baixando dicionário… %1$d%%</string>
     <string name="dict_not_installed">O dicionário offline para \'%1$s\' não está instalado. Deseja baixar agora?</string>
@@ -242,7 +239,7 @@
     <string name="txt_increase_font">Aumentar Fonte</string>
 
     <!-- Reader top bar -->
-    <string name="readerbar_search_placeholder">Buscar em anotações e fichamentos…</string>
+    <string name="readerbar_search_placeholder">Buscar no texto, notas e fichamentos…</string>
     <string name="readerbar_clear_search">Limpar busca</string>
     <string name="readerbar_metadata">Metadados</string>
     <string name="readerbar_night_mode">Modo Noturno</string>
@@ -322,7 +319,7 @@
     <string name="meta_edit_quotes">Editar Citações Capturadas (%1$d)</string>
     <string name="meta_quote_label">Citação [%1$d] - Página %2$d (PDF: %3$d)</string>
     <string name="meta_delete">Excluir</string>
-    <string name="meta_preview">Preview do Fichamento (Markdown)</string>
+    <string name="meta_preview">Prévia do Fichamento (Markdown)</string>
     <string name="meta_save">Salvar Metadados e Citações</string>
     <string name="meta_export_chooser">Exportar Fichamento</string>
     <string name="meta_import_searching">Buscando…</string>
@@ -597,4 +594,23 @@
     <string name="pdf_tools_error_generic">Não foi possível processar o PDF.</string>
     <string name="pen_tip_ballpoint">Esferográfica</string>
     <string name="pen_tip_fountain">Tinteiro</string>
+    <string name="lib_cloud_connected">Nuvem conectada</string>
+    <string name="lib_cloud_off">Nuvem não conectada</string>
+    <string name="menu_move_to_folder">Mover para Pasta</string>
+    <string name="empty_status">Nenhum documento com este status.</string>
+    <string name="common_copy">Copiar</string>
+    <string name="common_enable">Ativar</string>
+    <string name="common_view">Ver</string>
+    <string name="highlight_delete_confirm">Apagar este fichamento? Esta ação não pode ser desfeita.</string>
+    <string name="audio_delete_confirm">Apagar esta gravação? Esta ação não pode ser desfeita.</string>
+    <string name="reader_highlight_saved">Fichamento salvo</string>
+    <string name="reader_finger_hint">Só a caneta stylus desenha; o dedo rola a página. Desenhar também com o dedo?</string>
+    <string name="reader_search_min_chars">Digite ao menos 3 letras para buscar no texto do documento.</string>
+    <string name="reader_search_scanned">Este PDF é feito de imagens e não tem texto para buscar.</string>
+    <string name="reader_go_to_page">Ir para a Página</string>
+    <string name="reader_page_number">Número da página</string>
+    <string name="reader_go">Ir</string>
+    <string name="reader_sync_page_open">Acertar com o número impresso</string>
+    <string name="reader_sync_page_explain">Você está na página %1$d do PDF. Digite o número impresso nela, e o app passa a usar a numeração do documento.</string>
+    <string name="folder_create">Criar pasta…</string>
 </resources>

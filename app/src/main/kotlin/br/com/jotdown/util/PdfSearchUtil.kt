@@ -13,16 +13,18 @@ data class PdfSearchResult(
 
 object PdfSearchUtil {
 
+    /** Null when no page has any text (a scanned PDF), so the reader can say why nothing was found. */
     suspend fun search(
         pdfFile: File,
         query: String,
         maxResults: Int = 60
-    ): List<PdfSearchResult> = withContext(Dispatchers.IO) {
+    ): List<PdfSearchResult>? = withContext(Dispatchers.IO) {
         val trimmed = query.trim()
         val folded = foldQuery(trimmed)
         if (trimmed.length < 3 || folded.isEmpty() || !pdfFile.exists()) return@withContext emptyList()
 
         val results = mutableListOf<PdfSearchResult>()
+        var hasText = false
         var pdDoc: PDDocument? = null
         try {
             pdDoc = PDDocument.load(pdfFile)
@@ -39,6 +41,7 @@ object PdfSearchUtil {
                     ""
                 }
                 if (pageText.isNotBlank()) {
+                    hasText = true
                     for (hit in FoldedText(pageText).find(folded)) {
                         if (results.size >= maxResults) break
 
@@ -51,6 +54,7 @@ object PdfSearchUtil {
                     }
                 }
             }
+            if (!hasText) return@withContext null
         } catch (e: Exception) {
             e.printStackTrace()
         } finally {

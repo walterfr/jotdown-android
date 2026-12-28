@@ -154,7 +154,7 @@ fun MetadataSheet(
         highlights.forEachIndexed { index, h ->
             val text = editableHighlights[h.id] ?: h.text
             // 🛡️ PADRÃO DE CITAÇÃO EXATO: (Sobrenome, Ano, p. X)
-            append("[${index + 1}] > $text ($citationName, $citationYear, p. ${h.page + pageOffset})\n\n")
+            append("[${index + 1}] > $text (${if (citationName.isBlank()) "" else "$citationName, "}$citationYear, p. ${h.page + pageOffset})\n\n")
             // Fichamento da citação, logo abaixo do trecho que o motivou.
             if (h.note.isNotBlank()) append("${h.note}\n\n")
         }
@@ -165,6 +165,7 @@ fun MetadataSheet(
             highlights.any { h -> editableHighlights[h.id]?.let { it != h.text } == true }
         )
     var confirmDiscard by remember { mutableStateOf(false) }
+    var pendingDeleteId by remember { mutableStateOf<Long?>(null) }
     val requestDismiss = { if (hasUnsavedChanges) confirmDiscard = true else onDismiss() }
     val saveAndClose = {
         highlights.forEach { h -> val newText = editableHighlights[h.id]; if (newText != null && newText != h.text) { onUpdateHighlight(h.id, newText) } }
@@ -274,7 +275,7 @@ fun MetadataSheet(
                         highlights.forEachIndexed { index, h -> OutlinedTextField(value = editableHighlights[h.id] ?: h.text, onValueChange = { editableHighlights[h.id] = it }, label = { Text(stringResource(R.string.meta_quote_label, index + 1, h.page + pageOffset, h.page)) }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), maxLines = 5, trailingIcon = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { onEditHighlightNote(h.id) }) { Icon(Icons.Default.EditNote, contentDescription = stringResource(R.string.highlight_note_title), tint = if (h.note.isNotBlank()) Indigo600 else Color.Gray) }
-                                IconButton(onClick = { onDeleteHighlight(h.id) }) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.meta_delete), tint = Color.Red.copy(alpha = 0.8f)) }
+                                IconButton(onClick = { pendingDeleteId = h.id }) { Icon(Icons.Default.Close, contentDescription = stringResource(R.string.meta_delete), tint = Color.Red.copy(alpha = 0.8f)) }
                             }
                         }) }; Spacer(Modifier.height(16.dp))
                     }
@@ -287,16 +288,19 @@ fun MetadataSheet(
                     Button(onClick = saveAndClose, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5))) { Text(stringResource(R.string.meta_save)) }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(onClick = { exportFile(context, title, markdownPreview, "pdf") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF450a0a))) { Text(".PDF") }
-                        Button(onClick = { exportFile(context, title, markdownPreview, "txt") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF064E3B))) { Text(".TXT") }
-                        Button(onClick = { exportFile(context, title, markdownPreview, "md") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E1B4B))) { Text(".MD") }
+                        Button(onClick = { exportFile(context, title, markdownPreview, "pdf") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF450a0a))) { Text(".PDF") }
+                        Button(onClick = { exportFile(context, title, markdownPreview, "txt") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF064E3B))) { Text(".TXT") }
+                        Button(onClick = { exportFile(context, title, markdownPreview, "md") }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E1B4B))) { Text(".MD") }
                         Button(onClick = {
                             val bib = br.com.jotdown.util.CitationUtil.toBibtex(currentDocEntity)
                             exportFile(context, title, bib, "bib")
-                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF312E81))) { Text(".BIB") }
+                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 4.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF312E81))) { Text(".BIB") }
                     }
                 }
             }
+        }
+        pendingDeleteId?.let { id ->
+            ConfirmDeleteDialog(R.string.highlight_delete_confirm, onConfirm = { onDeleteHighlight(id) }, onDismiss = { pendingDeleteId = null })
         }
         if (confirmDiscard) {
             AlertDialog(
@@ -331,9 +335,9 @@ fun exportFile(context: Context, title: String, content: String, extension: Stri
         val fileName = (if (title.isBlank()) "fichamento" else title.replace(" ", "_")) + ".$extension"
         val file = File(context.cacheDir, fileName)
         if (extension == "pdf") {
-            writeTextPdf(file, content)
+            writeTextPdf(file, br.com.jotdown.util.ExportUtil.fichamentoToPlainText(content))
         } else {
-            file.writeText(content)
+            file.writeText(if (extension == "txt") br.com.jotdown.util.ExportUtil.fichamentoToPlainText(content) else content)
         }
         val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -352,17 +356,12 @@ private fun writeTextPdf(file: File, content: String) {
     val usableWidth = pageWidth - margin * 2
     val usableHeight = pageHeight - margin * 2
 
-    val cleaned = content
-        .replace("**", "")
-        .replace(Regex("(?m)^##\\s+"), "")
-        .replace(Regex("(?m)^#\\s+"), "")
-
     val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = android.graphics.Color.BLACK
         textSize = 11f
     }
     val layout = StaticLayout.Builder
-        .obtain(cleaned, 0, cleaned.length, paint, usableWidth)
+        .obtain(content, 0, content.length, paint, usableWidth)
         .setAlignment(Layout.Alignment.ALIGN_NORMAL)
         .setIncludePad(false)
         .build()

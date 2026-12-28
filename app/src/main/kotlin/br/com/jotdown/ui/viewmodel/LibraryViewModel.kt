@@ -56,6 +56,9 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
     )
     val sortOrder: StateFlow<String> = _sortOrder.asStateFlow()
 
+    fun isCloudConnected(): Boolean = listOf(application.syncProvider, application.oneDriveProvider)
+        .any { it.getSignedInAccountEmail(application) != null }
+
     fun setSearchQuery(query: String) { _searchQuery.value = query }
     fun setSortOrder(order: String) {
         val safeOrder = if (order in validSortOrders) order else "Recentes"
@@ -93,6 +96,8 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
                 val status = filter.removePrefix("Status:")
                 repository.getAllDocumentSummaries().map { list -> list.filter { it.readingStatus == status } }
             }
+            // Na raiz, a busca também alcança o que está dentro das pastas.
+            folder == null && query.isNotBlank() -> repository.getAllDocumentSummaries()
             else -> repository.getDocumentSummariesByFolder(folder?.id)
         }
         
@@ -175,6 +180,12 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
         } finally {
             isMerging = false
         }
+    }
+
+    /** Creates the folder and, when a document is given, moves it there. */
+    fun createFolder(name: String, docId: String? = null) = viewModelScope.launch {
+        val folderId = repository.insertFolder(FolderEntity(name = name))
+        if (docId != null) repository.setDocumentFolder(docId, folderId)
     }
 
     fun moveToFolder(docId: String, folderId: Long) = viewModelScope.launch { repository.setDocumentFolder(docId, folderId) }
@@ -439,6 +450,7 @@ class LibraryViewModel(private val repository: DocumentRepository, private val a
 
         context.getSharedPreferences("pdf_prefs", Context.MODE_PRIVATE).edit()
             .remove("last_$id")
+            .remove("anchor_$id")
             .remove("scroll_offset_$id")
             .remove("page_offset_$id")
             .remove("pages_$id")

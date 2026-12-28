@@ -186,6 +186,14 @@ object ExportUtil {
         return "\"$escaped\""
     }
 
+    /** O fichamento sem as marcas de Markdown, para PDF e TXT. */
+    fun fichamentoToPlainText(markdown: String): String = markdown
+        // Os títulos em itálico da APA; fora dessa linha, "*" pode ser do próprio texto.
+        .replace(Regex("(?m)^\\*\\*Referência \\(APA.*$")) { it.value.replace("*", "") }
+        .replace("**", "")
+        .replace(Regex("(?m)^#{1,2}\\s+"), "")
+        .replace(Regex("(?m)^(\\[\\d+]) > "), "$1 ")
+
     /** Formata citação em APA 7ª edição */
     fun toApa(doc: DocumentEntity): String = CitationUtil.formatApa(doc)
 

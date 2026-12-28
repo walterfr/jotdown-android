@@ -54,6 +54,7 @@ import kotlinx.coroutines.launch
 // Paleta de cores das ferramentas de desenho
 private val toolPalette = listOf(
     0xFF000000.toInt(),
+    0xFFFDE047.toInt(),
     0xFFEF4444.toInt(),
     0xFF3B82F6.toInt(),
     0xFF10B981.toInt(),

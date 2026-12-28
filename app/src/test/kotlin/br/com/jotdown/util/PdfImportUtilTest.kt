@@ -19,6 +19,8 @@ class PdfImportUtilTest {
         assertEquals("sem_extensao.pdf", PdfImportUtil.resolveDisplayFileName("sem_extensao", null))
         assertEquals("arquivo.pdf", PdfImportUtil.resolveDisplayFileName("   ", "pasta/sub/arquivo"))
         assertEquals("doc.pdf", PdfImportUtil.resolveDisplayFileName(null, "C:\\temp\\doc.pdf"))
+        assertEquals("aula.md", PdfImportUtil.resolveDisplayFileName("aula.md", null))
+        assertEquals("aula.TXT", PdfImportUtil.resolveDisplayFileName("aula.TXT", null))
         assertEquals("documento.pdf", PdfImportUtil.resolveDisplayFileName(null, "   "))
     }
 
@@ -38,6 +40,24 @@ class PdfImportUtilTest {
         assertEquals("", numericPrefix.authorLastName)
         assertEquals("", numericPrefix.year)
         assertEquals("2024 - Relatorio", numericPrefix.cleanTitle)
+
+        val underscoreYear = PdfImportUtil.parseFilenameMetadata("Silva_2024_Memoria.pdf")
+        assertEquals("Silva", underscoreYear.authorLastName)
+        assertEquals("2024", underscoreYear.year)
+        assertEquals("Memoria", underscoreYear.cleanTitle)
+    }
+
+    @Test
+    fun parseFilenameMetadata_doesNotInventAuthorFromUnderscoresUsedAsSpaces() {
+        mapOf(
+            "artigo_cidade_memoria.pdf" to "artigo cidade memoria",
+            "capitulo_escaneado.PDF" to "capitulo escaneado",
+            "notas_aula.md" to "notas aula"
+        ).forEach { (file, title) ->
+            val meta = PdfImportUtil.parseFilenameMetadata(file)
+            assertEquals("", meta.authorLastName)
+            assertEquals(title, meta.cleanTitle)
+        }
     }
 
     @Test

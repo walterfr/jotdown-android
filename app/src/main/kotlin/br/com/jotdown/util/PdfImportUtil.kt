@@ -26,14 +26,23 @@ object PdfImportUtil {
             .map { it.substringAfterLast('/').substringAfterLast('\\').trim() }
             .firstOrNull { it.isNotBlank() }
             ?: return "documento.pdf"
-        return if (raw.endsWith(".pdf", ignoreCase = true)) raw else "$raw.pdf"
+        return if (isTextFile(raw) || raw.endsWith(".pdf", ignoreCase = true)) raw else "$raw.pdf"
     }
 
+    private fun isTextFile(name: String) =
+        name.endsWith(".txt", ignoreCase = true) || name.endsWith(".md", ignoreCase = true)
+
+    /**
+     * "Autor - Título" e "Autor - Ano - Título" viram metadados. O "_" só separa quando não está no lugar
+     * do espaço ("Foucault_Vigiar e Punir", "Silva_2024_Tema"): "artigo_cidade_memoria" é só um título.
+     */
     fun parseFilenameMetadata(fileName: String): FilenameMetadata {
-        var cleanTitle = fileName.removeSuffix(".pdf").removeSuffix(".PDF")
+        val name = fileName.replace(Regex("\\.(pdf|txt|md)$", RegexOption.IGNORE_CASE), "")
+        val underscoreSeparates = ' ' in name || Regex("^[^_]+_\\d{4}_.+").matches(name)
+        var cleanTitle = if (underscoreSeparates) name else name.replace('_', ' ').trim()
         var extractedAuthor = ""
         var extractedYear = ""
-        val parts = cleanTitle.split(Regex(" - |_")).map { it.trim() }.filter { it.isNotEmpty() }
+        val parts = cleanTitle.split(Regex(if (underscoreSeparates) " - |_" else " - ")).map { it.trim() }.filter { it.isNotEmpty() }
         if (parts.size >= 2 && !parts[0].any { it.isDigit() }) {
             extractedAuthor = parts[0]
             if (parts[1].matches(Regex("\\d{4}"))) {
@@ -88,8 +97,7 @@ object PdfImportUtil {
         deduplicate: Boolean = false
     ): DocumentEntity? = withContext(Dispatchers.IO) {
         val docId = UUID.randomUUID().toString()
-        val pdfDir = File(context.filesDir, "pdfs").also { it.mkdirs() }
-        val pdfFile = File(pdfDir, "$docId.pdf")
+        var pdfFile = File(context.filesDir, "pdfs/$docId.pdf")
         try {
             var displayName: String? = null
             if (uri.scheme == "content") {
@@ -103,6 +111,10 @@ object PdfImportUtil {
                 }
             }
             val fileName = resolveDisplayFileName(displayName, uri.lastPathSegment)
+            val isText = isTextFile(fileName)
+            // Mesma pasta e extensão dos textos baixados da nuvem: é a extensão que escolhe o leitor.
+            if (isText) pdfFile = File(context.filesDir, "docs/$docId.${fileName.substringAfterLast('.').lowercase()}")
+            pdfFile.parentFile?.mkdirs()
 
             val input = context.contentResolver.openInputStream(uri) ?: return@withContext null
             input.use { src -> pdfFile.outputStream().use { dst -> src.copyTo(dst) } }
@@ -122,7 +134,7 @@ object PdfImportUtil {
 
             val coverDir = File(context.filesDir, "covers").also { it.mkdirs() }
             val coverFile = File(coverDir, "$docId.jpg")
-            PdfCoverUtil.generateCover(pdfFile, coverFile)
+            if (!isText) PdfCoverUtil.generateCover(pdfFile, coverFile)
 
             val meta = parseFilenameMetadata(fileName)
             val doc = DocumentEntity(

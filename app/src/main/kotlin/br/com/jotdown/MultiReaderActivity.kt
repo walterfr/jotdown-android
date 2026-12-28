@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.MotionEvent
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +39,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import br.com.jotdown.data.entity.DocumentEntity
 import br.com.jotdown.ui.screens.reader.ReaderScreen
 import br.com.jotdown.ui.theme.JotdownTheme
+import br.com.jotdown.ui.theme.enableLightEdgeToEdge
 import br.com.jotdown.ui.viewmodel.ReaderViewModel
 import br.com.jotdown.ui.viewmodel.ReaderViewModelFactory
 import br.com.jotdown.util.BiometricLockUtil
@@ -55,7 +55,7 @@ class MultiReaderActivity : FragmentActivity() {
     private var stylusPredictor: StylusMotionPredictor? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableLightEdgeToEdge()
         super.onCreate(savedInstanceState)
 
         val documentId = intent?.getStringExtra(EXTRA_DOCUMENT_ID)

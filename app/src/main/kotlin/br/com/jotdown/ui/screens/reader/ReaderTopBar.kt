@@ -18,6 +18,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -91,6 +93,8 @@ fun ReaderTopBar(
                             modifier = Modifier.size(22.dp)
                         )
                     }
+                    val searchFocus = remember { FocusRequester() }
+                    LaunchedEffect(Unit) { searchFocus.requestFocus() }
                     BasicTextField(
                         value = searchQuery,
                         onValueChange = onSearchQueryChange,
@@ -101,6 +105,7 @@ fun ReaderTopBar(
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                         modifier = Modifier
                             .weight(1f)
+                            .focusRequester(searchFocus)
                             .padding(horizontal = 6.dp),
                         decorationBox = { innerTextField ->
                             Box(contentAlignment = Alignment.CenterStart) {
@@ -289,7 +294,7 @@ fun ReaderTopBar(
                                 onClick = { showOverflow = false; onPagePaddingClick() }
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.abnt_citation_title)) },
+                                text = { Text(stringResource(R.string.meta_abnt_reference)) },
                                 leadingIcon = { Icon(Icons.Default.FormatQuote, contentDescription = null) },
                                 onClick = { showOverflow = false; onAbntClick() }
                             )

@@ -31,7 +31,6 @@
     <string name="lib_search_placeholder">Search files…</string>
     <string name="lib_close_search">Close search</string>
     <string name="lib_syncing">Syncing…</string>
-    <string name="lib_synced">Synced</string>
     <string name="lib_sort">Sort</string>
     <string name="status_to_read">To read</string>
     <string name="status_reading">Reading</string>
@@ -44,7 +43,7 @@
     <string name="menu_export_backup_cloud">Export Backup (Cloud/Apps)</string>
     <string name="menu_export_backup_offline">Export Backup (Offline/Storage)</string>
     <string name="menu_import_backup">Import Backup</string>
-    <string name="fab_import_pdf">Import PDF</string>
+    <string name="fab_import_pdf">Import File</string>
     <string name="fab_new_notebook">New Notebook</string>
     <string name="tab_all">All</string>
     <string name="tab_pdf">PDF</string>
@@ -52,7 +51,7 @@
     <string name="tab_folder">Folder</string>
     <string name="tab_drive">Drive</string>
     <string name="lib_stats">%1$d Quotes • %2$d Notes</string>
-    <string name="lib_read_prefix">Read: %1$s</string>
+    <string name="lib_read_prefix">Opened: %1$s</string>
     <string name="lib_cover_desc">PDF cover</string>
     <string name="lib_favorite">Favorite</string>
     <string name="menu_restore">Restore</string>
@@ -202,8 +201,7 @@
     <string name="reader_return_to_page">Back to page %1$d</string>
     <string name="reader_tap_to_annotate">Tap where you want to add a note</string>
     <string name="reader_pdf_page_of">PDF %1$d of %2$d</string>
-    <string name="reader_doc_page_of">Doc %1$d of %2$d</string>
-    <string name="reader_sync_page_title">Sync Page</string>
+    <string name="reader_sync_page_title">Match Page Numbers</string>
     <string name="reader_printed_page_number">Number printed on the page</string>
     <string name="reader_review_ocr_title">Review Extracted Text</string>
     <string name="reader_save_highlight">Save Highlight</string>
@@ -211,15 +209,14 @@
     <string name="annot_view_title">View Note</string>
     <string name="annot_write_here">Write your note here…</string>
     <string name="annot_save_postit">Save Post-it</string>
-    <string name="abnt_citation_title">ABNT Citation</string>
     <string name="export_notes_title">Export Notes</string>
     <string name="export_notes_msg">Your notes contain approximately %1$d words.\n\nExport notes to Markdown?</string>
     <string name="export_markdown_chooser">Export Markdown</string>
 
     <!-- Dictionary -->
     <string name="dict_title">📖 Dictionary</string>
-    <string name="dict_en_chip">🇺🇸 EN → PT (Translation)</string>
-    <string name="dict_pt_chip">🇧🇷 PT → PT (Definition)</string>
+    <string name="dict_en_chip">🇺🇸 EN → PT</string>
+    <string name="dict_pt_chip">🇧🇷 PT → PT</string>
     <string name="dict_searching">Searching \'%1$s\'…</string>
     <string name="dict_downloading">Downloading dictionary… %1$d%%</string>
     <string name="dict_not_installed">The offline dictionary for \'%1$s\' is not installed. Download it now?</string>
@@ -242,7 +239,7 @@
     <string name="txt_increase_font">Increase Font</string>
 
     <!-- Reader top bar -->
-    <string name="readerbar_search_placeholder">Search notes and highlights…</string>
+    <string name="readerbar_search_placeholder">Search text, notes and highlights…</string>
     <string name="readerbar_clear_search">Clear search</string>
     <string name="readerbar_metadata">Metadata</string>
     <string name="readerbar_night_mode">Night Mode</string>
@@ -597,4 +594,23 @@
     <string name="pdf_tools_error_generic">Could not process PDF.</string>
     <string name="pen_tip_ballpoint">Ballpoint</string>
     <string name="pen_tip_fountain">Fountain</string>
+    <string name="lib_cloud_connected">Cloud connected</string>
+    <string name="lib_cloud_off">Cloud not connected</string>
+    <string name="menu_move_to_folder">Move to Folder</string>
+    <string name="empty_status">No documents with this status.</string>
+    <string name="common_copy">Copy</string>
+    <string name="common_enable">Turn on</string>
+    <string name="common_view">View</string>
+    <string name="highlight_delete_confirm">Delete this highlight? This action cannot be undone.</string>
+    <string name="audio_delete_confirm">Delete this recording? This action cannot be undone.</string>
+    <string name="reader_highlight_saved">Highlight saved</string>
+    <string name="reader_finger_hint">Only a stylus draws; your finger scrolls the page. Draw with your finger too?</string>
+    <string name="reader_search_min_chars">Type at least 3 letters to search the document text.</string>
+    <string name="reader_search_scanned">This PDF is made of images and has no text to search.</string>
+    <string name="reader_go_to_page">Go to Page</string>
+    <string name="reader_page_number">Page number</string>
+    <string name="reader_go">Go</string>
+    <string name="reader_sync_page_open">Match the printed page numbers</string>
+    <string name="reader_sync_page_explain">Page %1$d of the PDF is open. Type the number printed on it, and the app will use the document\'s own numbering.</string>
+    <string name="folder_create">Create folder…</string>
 </resources>

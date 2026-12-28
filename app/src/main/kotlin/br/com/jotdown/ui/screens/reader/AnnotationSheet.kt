@@ -24,6 +24,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import br.com.jotdown.R
 import br.com.jotdown.data.entity.AnnotationEntity
+import br.com.jotdown.data.entity.HighlightEntity
 import br.com.jotdown.util.NoteCalloutUtil
 import br.com.jotdown.util.NoteCalloutUtil.CalloutType
 import br.com.jotdown.util.NoteCalloutUtil.NoteBlock
@@ -32,6 +33,7 @@ import br.com.jotdown.util.NoteCalloutUtil.NoteBlock
 @Composable
 fun AnnotationSheet(
     annotations: List<AnnotationEntity>,
+    highlights: List<HighlightEntity>,
     pageOffset: Int,
     onDismiss: () -> Unit,
     onDelete: (Long) -> Unit,
@@ -60,7 +62,7 @@ fun AnnotationSheet(
                     }
                 }
 
-                if (annotations.isEmpty()) {
+                if (annotations.isEmpty() && highlights.isEmpty()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.AutoMirrored.Filled.StickyNote2, contentDescription = null, modifier = Modifier.size(48.dp), tint = Color.Gray.copy(alpha = 0.5f))
@@ -70,6 +72,24 @@ fun AnnotationSheet(
                     }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (highlights.isNotEmpty()) {
+                            item { SectionTitle(stringResource(R.string.reader_highlights)) }
+                            items(highlights.sortedBy { it.page }) { hl ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth().clickable { onGoToPage(hl.page); onDismiss() },
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(stringResource(R.string.reader_page_n, hl.page + pageOffset), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                                        if (hl.text.isNotBlank()) Text(hl.text, fontSize = 14.sp)
+                                        if (hl.note.isNotBlank()) Text(hl.note, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            }
+                        }
+                        if (highlights.isNotEmpty() && annotations.isNotEmpty()) {
+                            item { SectionTitle(stringResource(R.string.reader_annotations_postits)) }
+                        }
                         items(annotations) { annot ->
                             Card(
                                 modifier = Modifier.fillMaxWidth().clickable { onGoToPage(annot.page); onDismiss() },
@@ -93,21 +113,35 @@ fun AnnotationSheet(
             }
         }
         pendingDeleteId?.let { id ->
-            AlertDialog(
-                onDismissRequest = { pendingDeleteId = null },
-                text = { Text(stringResource(R.string.annot_delete_confirm)) },
-                confirmButton = {
-                    TextButton(onClick = { onDelete(id); pendingDeleteId = null }) {
-                        Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { pendingDeleteId = null }) { Text(stringResource(R.string.common_cancel)) }
-                }
-            )
+            ConfirmDeleteDialog(R.string.annot_delete_confirm, onConfirm = { onDelete(id) }, onDismiss = { pendingDeleteId = null })
         }
     }
 
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.outline)
+}
+
+@Composable
+internal fun ConfirmDeleteDialog(
+    @androidx.annotation.StringRes messageRes: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Text(stringResource(messageRes)) },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(); onDismiss() }) {
+                Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        }
+    )
 }
 
 @Composable

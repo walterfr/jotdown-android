@@ -1,5 +1,9 @@
 package br.com.jotdown.ui.theme
 
+import android.graphics.Color as AndroidColor
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -47,6 +51,15 @@ private val DarkColors = darkColorScheme(
     onSurface        = Color(0xFFE2E8F0),
     surfaceVariant   = Color(0xFF1E293B),
     outline          = Color(0xFF94A3B8)
+)
+
+/** O app é sempre claro: os ícones das barras do sistema ficam escuros mesmo com o aparelho em modo escuro. */
+fun ComponentActivity.enableLightEdgeToEdge() = enableEdgeToEdge(
+    statusBarStyle = SystemBarStyle.auto(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT) { false },
+    navigationBarStyle = SystemBarStyle.auto(
+        AndroidColor.argb(0xe6, 0xFF, 0xFF, 0xFF),
+        AndroidColor.argb(0x80, 0x1b, 0x1b, 0x1b)
+    ) { false }
 )
 
 @Composable

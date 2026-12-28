@@ -89,9 +89,19 @@ class ReaderViewModel(
         }
     }
 
-    fun toggleTool(tool: Tool) { _activeTool.value = if (_activeTool.value == tool) Tool.NONE else tool }
-    fun setActiveTool(tool: Tool) { _activeTool.value = tool }
-    fun setStrokeColor(color: Int) { _strokeColor.value = color }
+    // O marca-texto tem a própria cor: preto, a cor inicial da caneta, taparia o texto.
+    private var highlighterColor = 0xFFFDE047.toInt()
+    private var inkColor = _strokeColor.value
+
+    fun toggleTool(tool: Tool) { setActiveTool(if (_activeTool.value == tool) Tool.NONE else tool) }
+    fun setActiveTool(tool: Tool) {
+        _activeTool.value = tool
+        _strokeColor.value = if (tool == Tool.HIGHLIGHTER) highlighterColor else inkColor
+    }
+    fun setStrokeColor(color: Int) {
+        if (_activeTool.value == Tool.HIGHLIGHTER) highlighterColor = color else inkColor = color
+        _strokeColor.value = color
+    }
     fun setCurrentPage(page: Int) { _currentPage.value = page }
 
     private val _strokeWidthMultiplier = MutableStateFlow(1.0f)

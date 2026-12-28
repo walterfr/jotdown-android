@@ -29,6 +29,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,7 +47,8 @@ fun ReaderTabsBar(
     onAddTab: () -> Unit
 ) {
     val listState = rememberLazyListState()
-    LaunchedEffect(tabs, activeDocumentId) {
+    // A largura entra na chave para a aba ativa continuar à vista depois de girar a tela.
+    LaunchedEffect(tabs, activeDocumentId, LocalConfiguration.current.screenWidthDp) {
         val selectedIndex = tabs.indexOfFirst { it.documentId == activeDocumentId }
         if (selectedIndex >= 0) listState.animateScrollToItem(selectedIndex)
     }

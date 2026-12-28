@@ -5,13 +5,13 @@ import android.os.Bundle
 import android.view.MotionEvent
 import android.widget.Toast
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import br.com.jotdown.ui.JotdownApp
 import br.com.jotdown.ui.theme.JotdownTheme
+import br.com.jotdown.ui.theme.enableLightEdgeToEdge
 import br.com.jotdown.util.LocalStylusPredictor
 import br.com.jotdown.util.PdfImportUtil
 import br.com.jotdown.util.QuickNoteUtil
@@ -25,7 +25,7 @@ class MainActivity : FragmentActivity() {
     private val pendingOpenDocId = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableLightEdgeToEdge()
         super.onCreate(savedInstanceState)
         val predictor = StylusMotionPredictor(window.decorView)
         stylusPredictor = predictor
