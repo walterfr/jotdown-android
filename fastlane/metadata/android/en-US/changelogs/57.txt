@@ -1,0 +1,4 @@
+v3.8.0:
+• New offline Reading Statistics screen (FOSS & Full): automatic session tracking, reading time today/7d/30d, pages read, pace (p/h), streak & best streak
+• Daily bar chart (7/30 days), 30-day activity heatmap, and clickable most-read books list
+• Reader and library usability improvements for first-time users

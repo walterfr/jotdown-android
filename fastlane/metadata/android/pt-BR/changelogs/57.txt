@@ -1,0 +1,4 @@
+v3.8.0:
+• Nova tela de Estatísticas de Leitura offline (FOSS e Full): rastreamento automático por sessão, tempo hoje/7d/30d, páginas lidas, ritmo médio (p/h), sequência e recorde
+• Gráfico de barras diário (7/30 dias), mapa de calor dos últimos 30 dias e lista clicável dos livros mais lidos
+• Melhorias de usabilidade no leitor e na biblioteca para novos usuários
