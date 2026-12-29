@@ -99,7 +99,8 @@ fun JotdownApp(
                         navController.navigate(Screen.Reader.route) { launchSingleTop = true }
                     }
                 },
-                onOpenSettings = { navController.navigate(Screen.Settings.route) }
+                onOpenSettings = { navController.navigate(Screen.Settings.route) },
+                onOpenStats = { navController.navigate(Screen.Stats.route) }
             )
         }
 
@@ -181,6 +182,21 @@ fun JotdownApp(
             br.com.jotdown.ui.screens.settings.SettingsScreen(
                 viewModel = vm,
                 onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.Stats.route) {
+            val documents by app.database.documentDao().getAllDocumentSummaries()
+                .collectAsState(initial = emptyList())
+            br.com.jotdown.ui.screens.stats.ReadingStatsScreen(
+                sessionDao = app.readingSessionDao,
+                documents = documents,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenDocument = { documentId ->
+                    val allowMultiple = app.billingProvider.isBillingSupported && isPro
+                    tabsViewModel.openDocument(documentId, allowMultiple)
+                    navController.navigate(Screen.Reader.route) { launchSingleTop = true }
+                }
             )
         }
     }

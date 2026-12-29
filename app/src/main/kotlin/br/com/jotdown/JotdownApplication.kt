@@ -17,6 +17,8 @@ class JotdownApplication : Application() {
 
     val database by lazy { JotdownDatabase.getInstance(this) }
 
+    val readingSessionDao by lazy { database.readingSessionDao() }
+
     val repository by lazy {
         DocumentRepository(
             documentDao      = database.documentDao(),

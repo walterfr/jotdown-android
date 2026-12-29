@@ -81,7 +81,12 @@ private const val ABOUT_PIX_KEY =
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit, onOpenSettings: () -> Unit = {}) {
+fun LibraryScreen(
+    viewModel: LibraryViewModel,
+    onOpenDocument: (String) -> Unit,
+    onOpenSettings: () -> Unit = {},
+    onOpenStats: () -> Unit = {}
+) {
     val context = LocalContext.current
     val billing = (context.applicationContext as br.com.jotdown.JotdownApplication).billingProvider
     val isPro by billing.isPro.collectAsState()
@@ -280,6 +285,13 @@ fun LibraryScreen(viewModel: LibraryViewModel, onOpenDocument: (String) -> Unit,
 
                 // ── Rodapé fixo: fica fora do scroll, sempre visível ──────
                 HorizontalDivider()
+                NavigationDrawerItem(
+                    icon = { Icon(Icons.Default.BarChart, contentDescription = null) },
+                    label = { Text(stringResource(R.string.stats_title)) },
+                    selected = false,
+                    onClick = { scope.launch { drawerState.close() }; onOpenStats() },
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
                 NavigationDrawerItem(
                     icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                     label = { Text(stringResource(R.string.drawer_settings_cloud)) },

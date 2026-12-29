@@ -159,6 +159,61 @@ fun ReaderScreen(
     DisposableEffect(Unit) {
         onDispose { audioNoteManager.releaseAll() }
     }
+
+    // ── Reading session tracking (stats) ───────────────────────────────────
+    val statsLifecycleOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val latestCurrentPage by rememberUpdatedState(currentPage)
+    val visitedPages = remember(docId) { mutableSetOf<Int>() }
+    LaunchedEffect(docId, currentPage) {
+        if (docId.isNotBlank() && currentPage > 0) visitedPages.add(currentPage)
+    }
+    DisposableEffect(docId, statsLifecycleOwner) {
+        val app = context.applicationContext as br.com.jotdown.JotdownApplication
+        var sessionStartMs = System.currentTimeMillis()
+        var sessionStartPage = latestCurrentPage
+        var active = true
+
+        fun flushSession() {
+            if (!active || docId.isBlank()) return
+            active = false
+            val endMs = System.currentTimeMillis()
+            val durationSec = (endMs - sessionStartMs) / 1000L
+            if (durationSec < 5L) return
+            val endPage = latestCurrentPage
+            val pagesCount = visitedPages.size.coerceAtLeast(1)
+            visitedPages.clear()
+            if (endPage > 0) visitedPages.add(endPage)
+            val entity = br.com.jotdown.data.entity.ReadingSessionEntity(
+                documentId = docId,
+                startedAt = sessionStartMs,
+                endedAt = endMs,
+                durationSec = durationSec,
+                startPage = sessionStartPage,
+                endPage = endPage,
+                pagesRead = pagesCount
+            )
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                runCatching { app.readingSessionDao.insert(entity) }
+            }
+        }
+
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> flushSession()
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    sessionStartMs = System.currentTimeMillis()
+                    sessionStartPage = latestCurrentPage
+                    active = true
+                }
+                else -> Unit
+            }
+        }
+        statsLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            statsLifecycleOwner.lifecycle.removeObserver(observer)
+            flushSession()
+        }
+    }
     val isRecordingAudio by audioNoteManager.isRecording.collectAsState()
     val activeRecordingId by audioNoteManager.recordingId.collectAsState()
     val recordingElapsedMs by audioNoteManager.recordingElapsedMs.collectAsState()

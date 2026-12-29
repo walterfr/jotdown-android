@@ -18,9 +18,10 @@ import br.com.jotdown.data.entity.*
         FolderEntity::class,
         DictionaryCache::class,
         BookmarkEntity::class,
-        AudioRecordingEntity::class
+        AudioRecordingEntity::class,
+        ReadingSessionEntity::class
     ],
-    version = 26,
+    version = 27,
     exportSchema = false
 )
 abstract class JotdownDatabase : RoomDatabase() {
@@ -33,6 +34,7 @@ abstract class JotdownDatabase : RoomDatabase() {
     abstract fun dictionaryCacheDao(): DictionaryCacheDao
     abstract fun bookmarkDao(): BookmarkDao
     abstract fun audioRecordingDao(): AudioRecordingDao
+    abstract fun readingSessionDao(): ReadingSessionDao
 
     companion object {
         @Volatile
@@ -272,6 +274,27 @@ abstract class JotdownDatabase : RoomDatabase() {
             }
         }
 
+        /** Adds reading_sessions table for reading statistics. */
+        private val MIGRATION_26_27 = object : Migration(26, 27) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS reading_sessions (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        documentId TEXT NOT NULL,
+                        startedAt INTEGER NOT NULL,
+                        endedAt INTEGER NOT NULL,
+                        durationSec INTEGER NOT NULL,
+                        startPage INTEGER NOT NULL,
+                        endPage INTEGER NOT NULL,
+                        pagesRead INTEGER NOT NULL,
+                        FOREIGN KEY(documentId) REFERENCES documents(id) ON DELETE CASCADE
+                    )
+                """)
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_reading_sessions_documentId ON reading_sessions(documentId)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_reading_sessions_startedAt ON reading_sessions(startedAt)")
+            }
+        }
+
         fun getInstance(context: Context): JotdownDatabase {
             return INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -279,7 +302,7 @@ abstract class JotdownDatabase : RoomDatabase() {
                     JotdownDatabase::class.java,
                     "jotdown_stable.db"
                 )
-                .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26)
+                .addMigrations(MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27)
                 .fallbackToDestructiveMigration()
                 .build()
                 .also { INSTANCE = it }

@@ -613,4 +613,20 @@
     <string name="reader_sync_page_open">Acertar com o número impresso</string>
     <string name="reader_sync_page_explain">Você está na página %1$d do PDF. Digite o número impresso nela, e o app passa a usar a numeração do documento.</string>
     <string name="folder_create">Criar pasta…</string>
+    <string name="stats_title">Estatísticas de Leitura</string>
+    <string name="stats_today">Hoje</string>
+    <string name="stats_pages_read">Páginas lidas</string>
+    <string name="stats_streak">Sequência</string>
+    <string name="stats_streak_days">%1$d d</string>
+    <string name="stats_completed">Concluídos</string>
+    <string name="stats_pace">Ritmo médio</string>
+    <string name="stats_pace_value">%1$.1f p/h</string>
+    <string name="stats_best_streak">Recorde: %1$d d</string>
+    <string name="stats_range_7d">7 dias</string>
+    <string name="stats_range_30d">30 dias</string>
+    <string name="stats_activity_title">Leitura diária</string>
+    <string name="stats_heatmap_title">Últimos 30 dias</string>
+    <string name="stats_top_books">Mais lidos</string>
+    <string name="stats_empty">Abra um livro e leia por alguns segundos para começar a registrar suas estatísticas.</string>
+    <string name="stats_book_meta">%1$s · %2$d p.</string>
 </resources>

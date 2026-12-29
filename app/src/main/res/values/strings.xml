@@ -613,4 +613,20 @@
     <string name="reader_sync_page_open">Match the printed page numbers</string>
     <string name="reader_sync_page_explain">Page %1$d of the PDF is open. Type the number printed on it, and the app will use the document\'s own numbering.</string>
     <string name="folder_create">Create folder…</string>
+    <string name="stats_title">Reading Statistics</string>
+    <string name="stats_today">Today</string>
+    <string name="stats_pages_read">Pages read</string>
+    <string name="stats_streak">Streak</string>
+    <string name="stats_streak_days">%1$d d</string>
+    <string name="stats_completed">Completed</string>
+    <string name="stats_pace">Reading pace</string>
+    <string name="stats_pace_value">%1$.1f p/h</string>
+    <string name="stats_best_streak">Best: %1$d d</string>
+    <string name="stats_range_7d">7 days</string>
+    <string name="stats_range_30d">30 days</string>
+    <string name="stats_activity_title">Daily reading</string>
+    <string name="stats_heatmap_title">Last 30 days</string>
+    <string name="stats_top_books">Most read</string>
+    <string name="stats_empty">Open a book and read for a few seconds to start tracking your statistics.</string>
+    <string name="stats_book_meta">%1$s · %2$d p.</string>
 </resources>
