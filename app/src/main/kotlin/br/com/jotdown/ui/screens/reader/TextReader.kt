@@ -23,6 +23,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** UTF-8; se os bytes não forem UTF-8 válido, Windows-1252 (TXT antigo do Windows). */
+internal fun decodeText(bytes: ByteArray): String = try {
+    bytes.decodeToString(throwOnInvalidSequence = true)
+} catch (_: java.nio.charset.CharacterCodingException) {
+    bytes.toString(java.nio.charset.Charset.forName("windows-1252"))
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TextReader(
@@ -39,7 +46,7 @@ fun TextReader(
             try {
                 val file = File(filePath)
                 if (file.exists()) {
-                    content = file.readText()
+                    content = decodeText(file.readBytes())
                 } else {
                     content = context.getString(R.string.txt_file_not_found)
                 }

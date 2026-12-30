@@ -165,6 +165,8 @@ fun ReaderScreen(
     val latestCurrentPage by rememberUpdatedState(currentPage)
     val visitedPages = remember(docId) { mutableSetOf<Int>() }
     LaunchedEffect(docId, currentPage) {
+        // Só conta a página em que o leitor parou, não as que passam na rolagem ou na abertura.
+        kotlinx.coroutines.delay(3_000L)
         if (docId.isNotBlank() && currentPage > 0) visitedPages.add(currentPage)
     }
     DisposableEffect(docId, statsLifecycleOwner) {
@@ -180,9 +182,8 @@ fun ReaderScreen(
             val durationSec = (endMs - sessionStartMs) / 1000L
             if (durationSec < 5L) return
             val endPage = latestCurrentPage
-            val pagesCount = visitedPages.size.coerceAtLeast(1)
+            val pagesCount = visitedPages.size
             visitedPages.clear()
-            if (endPage > 0) visitedPages.add(endPage)
             val entity = br.com.jotdown.data.entity.ReadingSessionEntity(
                 documentId = docId,
                 startedAt = sessionStartMs,

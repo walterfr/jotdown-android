@@ -264,7 +264,9 @@ fun ReadingStatsScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
-                    if (summary.topDocuments.isEmpty()) {
+                    // docMap não tem os documentos da lixeira.
+                    val topBooks = summary.topDocuments.filter { it.documentId in docMap }.take(10)
+                    if (topBooks.isEmpty()) {
                         Text(
                             text = stringResource(R.string.stats_empty),
                             style = MaterialTheme.typography.bodyMedium,
@@ -272,7 +274,6 @@ fun ReadingStatsScreen(
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
                     } else {
-                        val topBooks = summary.topDocuments.take(10)
                         topBooks.forEachIndexed { index, ds ->
                             val doc = docMap[ds.documentId]
                             val title = doc?.title?.ifBlank { doc.fileName } ?: ds.documentId
