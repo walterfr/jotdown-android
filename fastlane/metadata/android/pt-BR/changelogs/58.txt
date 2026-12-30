@@ -1,0 +1,4 @@
+v3.8.1:
+• Correção: as Estatísticas contavam páginas a mais; agora só conta a página em que você parou para ler
+• Correção: documentos da lixeira apareciam com um código em "Mais lidos"
+• Correção: arquivos TXT antigos do Windows abriam com os acentos trocados

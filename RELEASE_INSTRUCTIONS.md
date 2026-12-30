@@ -1,8 +1,8 @@
 # Jotdown — Release Instructions
 
 ## Version Info
-- **Current version:** 3.8.0
-- **Build Code:** 57
+- **Current version:** 3.8.1
+- **Build Code:** 58
 - **Last release:** December 2026 (GitHub Releases, Play Console `production`, F-Droid)
 - **AAB Path:** `app/build/outputs/bundle/fullRelease/app-full-release.aab`
 - **APKs Path:** `app/build/outputs/apk/{full,foss}/release/app-*.apk`
@@ -15,7 +15,8 @@ From v3.1.23 onwards, the project adopts [Pride Versioning](https://pridever.org
 - **DEFAULT (Minor):** Bump when making normal, expected, routine feature releases.
 - **SHAME (Patch):** Bump when making hotfixes, emergency bug fixes, or corrections too embarrassing to admit.
 
-## Recent Features (3.2.0 – 3.8.0)
+## Recent Features (3.2.0 – 3.8.1)
+- ✅ **v3.8.1:** Correções: "Páginas lidas" conta só a página em que o leitor parou, documento da lixeira fora de "Mais lidos" e TXT antigo do Windows (Windows-1252) com acentos certos
 - ✅ **v3.8.0:** Estatísticas de Leitura offline (`FOSS + Full`): rastreamento automático por sessão, tempo hoje/7d/30d, páginas lidas, ritmo médio (`p/h`), sequência (*streak*), gráfico de barras, heatmap de 30 dias e ranking dos mais lidos + melhorias de usabilidade no leitor e biblioteca
 - ✅ **v3.7.1:** Correções da biblioteca: pasta aberta pela aba Pasta, busca por ano (`ano:`/`year:`) e documentos ligados a pastas inexistentes
 - ✅ **v3.7.0:** Perfis de ponta (Esferográfica / Tinteiro), Callouts Markdown nas fichas, link clicável de DOI, busca facetada na biblioteca (`status:`, `tag:`, `author:`, `type:`) e tooltips ao repousar caneta/mouse nas barras do leitor

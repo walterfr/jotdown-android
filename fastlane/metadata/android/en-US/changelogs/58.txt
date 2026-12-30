@@ -1,0 +1,4 @@
+v3.8.1:
+• Fixed: Statistics counted too many pages; a page now counts only when you stop to read it
+• Fixed: documents in the trash showed up as a code in the most-read list
+• Fixed: accents were garbled in old Windows TXT files
