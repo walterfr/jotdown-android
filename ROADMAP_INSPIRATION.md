@@ -1,6 +1,6 @@
 # Jotdown — Roadmap de Inspiração Externa
 
-Registro conciso de ideias inspiradas em **Fluster**, **Quire / Bookbinder Studio** e **InkStead** avaliadas para evolução do Jotdown.
+Registro conciso de ideias inspiradas em **Fluster**, **Quire / Bookbinder Studio**, **InkStead** e **PDF Blood** avaliadas para evolução do Jotdown.
 
 > [!NOTE]
 > **`github.com/TheGobbo/quire` e `bookbinder.party/studio` são o mesmo projeto.**
@@ -70,7 +70,29 @@ Registro conciso de ideias inspiradas em **Fluster**, **Quire / Bookbinder Studi
 
 ---
 
-## 4. Tabela Priorizada de Implementação
+## 4. PDF Blood (`github.com/walterfr/pdfblood`)
+
+Motor/leitor de PDF próprio em **Blood puro (`0.0.30`)**, licença **MIT**, sem PDFium/MuPDF (`1,3 MB` APK, cold start `0,4–0,6s`, rolagem `90 fps` no `TB361FU` via renderização em faixas/tiles na GPU).
+
+### Pontos fortes relevantes para o Jotdown
+- Suporte amplo a formatos que `PdfRenderer` sofre ou não cobre: JPEG 2000/HTJ2K, JBIG2, fax CCITT (G3/G4), CMYK/ICC/Lab, transparência/blend/gradientes de malha, camadas opcionais e recuperação de XRef corrompido.
+- PDFs protegidos por senha (RC4 e AES, 40–256 bits).
+- Seleção/cópia de texto, links internos/externos e sumário clicáveis, além de busca ignorando acentos, maiúsculas, hífens e quebras de linha.
+- Suíte de testes em `tools/test/` (comparação visual/texto, senhas, imagens e PDFs corrompidos).
+
+### Bloqueios / limites para adoção direta
+- **F-Droid:** compilar exige Blood `0.0.30` (pré-1.0, muda rápido) + NDK `30.0.14904198`, quebrando o build reprodutível atual do F-Droid (`.so` pré-compilado não é aceito).
+- **Compatibilidade:** Android 9+ (`minSdk 28`) e `arm64-v8a` apenas; o Jotdown publica `minSdk 26` + `armeabi-v7a`.
+- **Somente leitura:** não substitui `PDFBox-Android` em `PdfSplitUtil`, `PdfRangeMergeUtil`, `PdfBookletUtil`, `PdfFlattenUtil`, `PdfVectorExportUtil` e `PdfPageTemplateUtil`.
+
+### Estratégia recomendada
+- **Curto prazo (`FOSS + Full`):** aproveitar algoritmos/testes em Kotlin (ex.: busca ignorando hífens de fim de linha em `TextMatchUtil.kt` e corpus de PDFs problemáticos).
+- **Médio prazo (`Full`, arm64 / API 28+):** prototipar camada `PdfRenderEngine` com `pdfblood` opcional via JNI apenas para leitura/texto/busca/links/senhas, mantendo `PdfRenderer` como fallback e `PDFBox` para edição/exportação.
+- **Longo prazo (`FOSS`):** reavaliar adoção completa quando o compilador Blood estabilizar e puder entrar como receita no F-Droid.
+
+---
+
+## 5. Tabela Priorizada de Implementação
 
 | Prioridade | Item | Origem | Status | Esforço | Flavor sugerido | Arquivos-alvo |
 |---:|---|---|---|---|---|---|
@@ -80,14 +102,16 @@ Registro conciso de ideias inspiradas em **Fluster**, **Quire / Bookbinder Studi
 | 4 | Perfis de ponta de caneta (Esferográfica vs Tinteiro) | InkStead | Implementado (`v3.7.0`) | Baixo | `FOSS + Full` | `StrokeSmoothingUtil.kt`, `ReaderScreen.kt`, `ReaderToolsBar.kt` |
 | 5 | Callouts Markdown e blocos estruturados | Fluster | Implementado (`v3.7.0`) | Baixo | `FOSS + Full` | `app/src/main/kotlin/br/com/jotdown/ui/screens/reader/AnnotationSheet.kt` |
 | 6 | Vínculos bidirecionais nota ↔ DOI/página | Fluster | Implementado (`v3.7.0` — link DOI + util) | Médio | `FOSS + Full` | `NoteLinkUtil.kt`, `MetadataSheet.kt` |
-| 7 | Filtros facetados/estruturados na busca global | Fluster | Implementado (`v3.7.0` — sem `year` no summary) | Médio | `FOSS + Full` | `LibrarySearchFilterUtil.kt`, `LibraryViewModel.kt` |
+| 7 | Filtros facetados/estruturados na busca global | Fluster | Implementado (`v3.7.0` / `year:` em `v3.7.1`) | Médio | `FOSS + Full` | `LibrarySearchFilterUtil.kt`, `LibraryViewModel.kt`, `DocumentDao.kt` |
 | 8 | Utilitários em lote: escala de cinza + *auto-crop* | Quire / Bookbinder Studio | Backlog | Médio | `Pro / Full` | `PdfBookletUtil.kt` / novo helper PDF |
 | 9 | Rascunho manuscrito rápido anexado ao contexto da nota | Fluster | Backlog | Médio–Alto | `Pro / Full` | `AnnotationSheet.kt`, canvas de anotação |
 | 10 | Importação de `.epub` e `.docx` | Quire / Bookbinder Studio / InkStead | Backlog | Alto | `Pro / Full` | `app/src/main/kotlin/br/com/jotdown/ui/screens/reader/TextReader.kt` |
 | 11 | `[[wikilinks]]` entre notas/fichas e páginas | InkStead | Backlog (avaliar depois) | Médio | `FOSS + Full` | `AnnotationSheet.kt`, `TextReader.kt` |
 | 12 | Notas Markdown em pasta aberta + tarefas (`- [ ]`) | InkStead | Backlog (avaliar depois) | Médio | `FOSS + Full` | `TextReader.kt`, biblioteca |
 | 13 | Diretriz *local-first* nas novas ferramentas de PDF/exportação | Quire / Bookbinder Studio | Backlog | Baixo (transversal) | `FOSS + Full` | Transversal |
+| 14 | Busca ignorando hífens de fim de linha + corpus de testes de PDF | PDF Blood | Backlog (avaliar depois) | Baixo | `FOSS + Full` | `TextMatchUtil.kt`, `app/src/test/` |
+| 15 | PoC `PdfRenderEngine` opcional via JNI (`arm64` / API 28+) | PDF Blood | Backlog (avaliar depois) | Alto | `Full` (pós-estabilização Blood p/ `FOSS`) | `app/src/full/`, camada de render do leitor |
 
 ---
 
-*Itens 1–3 entregues na `v3.6.0`. Itens 4–7 entregues na `v3.7.0`; demais itens permanecem em `Backlog`.*
+*Itens 1–3 entregues na `v3.6.0`. Itens 4–7 entregues na `v3.7.0` (`year:` concluído em `v3.7.1`). Estatísticas de Leitura entregues na `v3.8.0`. Demais itens permanecem em `Backlog`.*
